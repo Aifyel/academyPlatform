@@ -1,0 +1,165 @@
+import { DatabaseSync } from 'node:sqlite';
+import { readFileSync, existsSync } from 'node:fs';
+import { join, resolve, extname } from 'node:path';
+import { createServer } from 'node:http';
+import { migrate } from './database.js';
+import { exportBackup, importBackup } from './backup.js';
+import { createDockerRunner } from './runner.js';
+import { validateDesign } from './designs.js';
+import { runSQL } from './sql.js';
+import { randomUUID } from 'node:crypto';
+
+const catalog = JSON.parse(readFileSync(new URL('../content/catalog.json', import.meta.url), 'utf8'));
+const json = (res, code, data) => { res.writeHead(code, {'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}); res.end(JSON.stringify(data)); };
+export function createApp(dbPath = ':memory:', options = {}) {
+  const runner = options.runner || createDockerRunner({enabled:process.env.ACADEMY_DISABLE_DOCKER_RUNNER!=='1'});
+  const db = new DatabaseSync(dbPath);
+  try { migrate(db); } catch (error) { db.close(); throw error; }
+  const lesson = id => catalog.lessons.find(x => x.id === id);
+  const now = () => new Date().toISOString();
+  const server = createServer(async (req,res) => {
+    try {
+      // This is a local-only service. Reject rebinding attempts using non-loopback Host names.
+      const host=req.headers.host||'';
+      if(!/^(?:127\.0\.0\.1|localhost)(?::\d{1,5})?$/i.test(host))return json(res,403,{error:'Допускаются только локальные адреса'});
+      const url = new URL(req.url, 'http://localhost'); const path = url.pathname;
+      if(req.method==='GET' && path==='/api/health')return json(res,200,{name:'go-backend-academy',status:'ok'});
+      if (path.startsWith('/api/') && !['GET','HEAD'].includes(req.method)) {
+        // Browser writes require JSON plus a same-origin request; the Vite proxy forwards its origin.
+        const origin = req.headers.origin;
+        if (origin) { try { if(new URL(origin).host !== host || new URL(origin).protocol !== 'http:') return json(res,403,{error:'Origin не разрешён'}); } catch { return json(res,403,{error:'Origin не разрешён'}); } }
+        if (!req.headers['content-type']?.startsWith('application/json')) return json(res,415,{error:'Ожидается JSON'});
+      }
+      let body = {};
+      if (!['GET','HEAD'].includes(req.method)) {
+        let raw=''; for await (const chunk of req) { raw += chunk; if (raw.length > (path==='/api/backup/import' ? 5000000 : 200000)) return json(res,413,{error:'Слишком большой запрос'}); }
+        try { body = JSON.parse(raw || '{}'); } catch { return json(res,400,{error:'Некорректный JSON'}); }
+      }
+      if (req.method==='GET' && path==='/api/catalog') {
+        return json(res,200,{...catalog,lessons:catalog.lessons.map(l=>({...l,question:{prompt:l.question.prompt,options:l.question.options},exercise:l.exercise && {...l.exercise,solution:undefined}}))});
+      }
+      if (req.method==='GET' && path==='/api/state') return json(res,200,{
+        progress:db.prepare('SELECT * FROM progress').all(),drafts:db.prepare('SELECT * FROM drafts').all(),notes:db.prepare('SELECT * FROM notes').all(),bookmarks:db.prepare('SELECT * FROM bookmarks').all(),reviews:db.prepare('SELECT * FROM reviews').all(),settings:db.prepare('SELECT * FROM settings').all(),solved:db.prepare("SELECT DISTINCT exercise FROM exercise_attempts WHERE mode='full' AND status='Accepted'").all()
+      });
+      if(req.method==='GET' && path==='/api/backup') return json(res,200,exportBackup(db));
+      if(req.method==='POST' && path==='/api/backup/import') {
+        try { importBackup(db,body,catalog); return json(res,200,{ok:true}); }
+        catch(error) { return json(res,400,{error:`Не удалось импортировать копию: ${error.message}`}); }
+      }
+      if(req.method==='GET' && path==='/api/designs') return json(res,200,db.prepare('SELECT id,title,version,updated FROM design_solutions ORDER BY updated DESC').all());
+      if(req.method==='POST' && path==='/api/designs') {
+        const error=validateDesign(body.title,body.diagram);if(error)return json(res,400,{error});
+        const id=randomUUID(), updated=now();db.prepare('INSERT INTO design_solutions VALUES(?,?,?,?,?)').run(id,body.title,JSON.stringify(body.diagram),1,updated);
+        return json(res,201,{id,version:1,updated});
+      }
+      let m;
+      if((m=path.match(/^\/api\/designs\/([a-zA-Z0-9_-]+)$/))) {
+        if(req.method==='GET') {const row=db.prepare('SELECT * FROM design_solutions WHERE id=?').get(m[1]);if(!row)return json(res,404,{error:'Схема не найдена'});return json(res,200,{...row,diagram:JSON.parse(row.diagram)});}
+        if(req.method==='PUT') {
+          const error=validateDesign(body.title,body.diagram);if(error||!Number.isSafeInteger(body.version)||body.version<1)return json(res,400,{error:error||'Некорректная версия'});
+          const updated=now();const result=db.prepare('UPDATE design_solutions SET title=?,diagram=?,version=version+1,updated=? WHERE id=? AND version=?').run(body.title,JSON.stringify(body.diagram),updated,m[1],body.version);
+          if(!result.changes) return json(res,409,{error:'Схема изменена или удалена в другом окне. Сохраните копию перед обновлением.'});
+          return json(res,200,{id:m[1],version:body.version+1,updated});
+        }
+        if(req.method==='DELETE') {
+          if(!Number.isSafeInteger(body.version)||body.version<1)return json(res,400,{error:'Некорректная версия'});
+          const result=db.prepare('DELETE FROM design_solutions WHERE id=? AND version=?').run(m[1],body.version);
+          return result.changes?json(res,200,{ok:true}):json(res,409,{error:'Схема изменена или удалена в другом окне'});
+        }
+      }
+      if (req.method==='POST' && (m=path.match(/^\/api\/lessons\/([\w-]+)\/quiz$/))) {
+        const l=lesson(m[1]); if (!l) return json(res,404,{error:'Урок не найден'});
+        if (!Number.isInteger(body.answer) || body.answer<0 || body.answer>=l.question.options.length) return json(res,400,{error:'Выберите вариант'});
+        const correct=body.answer===l.question.answer;
+        if(correct) { db.prepare(`INSERT INTO progress(lesson,quiz_passed,updated) VALUES(?,1,?) ON CONFLICT(lesson) DO UPDATE SET quiz_passed=1,updated=excluded.updated`).run(l.id,now()); }
+        return json(res,200,{correct,explanation:l.question.explanation});
+      }
+      if (req.method==='POST' && (m=path.match(/^\/api\/lessons\/([\w-]+)\/complete$/))) {
+        const l=lesson(m[1]); if(!l)return json(res,404,{error:'Урок не найден'});
+        db.prepare(`INSERT INTO progress(lesson,completed,updated) VALUES(?,1,?) ON CONFLICT(lesson) DO UPDATE SET completed=1,updated=excluded.updated`).run(l.id,now());
+        const due = new Date(Date.now()+86400000).toISOString(); db.prepare('INSERT OR IGNORE INTO reviews(lesson,due) VALUES(?,?)').run(l.id,due);
+        return json(res,200,{ok:true,due:db.prepare('SELECT due FROM reviews WHERE lesson=?').get(l.id).due});
+      }
+      if(req.method==='PUT' && (m=path.match(/^\/api\/drafts\/([\w-]+)$/))) {
+        if(!catalog.lessons.some(l=>l.exercise?.id===m[1])) return json(res,404,{error:'Задание не найдено'});
+        if(typeof body.code!=='string' || !Number.isInteger(body.version) || body.version<0) return json(res,400,{error:'Некорректный черновик'});
+        // Compare-and-swap is performed by SQLite, not a read followed by an unconditional write.
+        const version=body.version+1;
+        const result=body.version===0
+          ? db.prepare('INSERT OR IGNORE INTO drafts VALUES(?,?,?,?)').run(m[1],body.code,version,now())
+          : db.prepare('UPDATE drafts SET code=?,version=?,updated=? WHERE exercise=? AND version=?').run(body.code,version,now(),m[1],body.version);
+        if(result.changes!==1) {
+          const current=db.prepare('SELECT * FROM drafts WHERE exercise=?').get(m[1]);
+          return json(res,409,{error:'Черновик изменился. Скопируйте свой текст перед обновлением страницы.',current});
+        }
+        return json(res,200,{version});
+      }
+      if(req.method==='PUT' && (m=path.match(/^\/api\/notes\/([\w-]+)$/))) {
+        if(!lesson(m[1]) || typeof body.text!=='string') return json(res,400,{error:'Некорректная заметка'});
+        db.prepare('INSERT INTO notes VALUES(?,?,?) ON CONFLICT(lesson) DO UPDATE SET text=excluded.text,updated=excluded.updated').run(m[1],body.text,now()); return json(res,200,{ok:true});
+      }
+      if(req.method==='POST' && (m=path.match(/^\/api\/bookmarks\/([\w-]+)$/))) {
+        if(!lesson(m[1])) return json(res,404,{error:'Урок не найден'});
+        const found=db.prepare('SELECT 1 FROM bookmarks WHERE lesson=?').get(m[1]);
+        if(found) db.prepare('DELETE FROM bookmarks WHERE lesson=?').run(m[1]); else db.prepare('INSERT INTO bookmarks VALUES(?)').run(m[1]);
+        return json(res,200,{bookmarked:!found});
+      }
+      if(req.method==='POST' && (m=path.match(/^\/api\/reviews\/([\w-]+)$/))) {
+        const r=db.prepare('SELECT * FROM reviews WHERE lesson=?').get(m[1]); if(!r || typeof body.remembered!=='boolean')return json(res,400,{error:'Повторение не найдено'});
+        const intervals=[1,3,7,14,30,60,90]; const index=body.remembered?Math.min(r.interval_index+1,intervals.length-1):0; const due=new Date(Date.now()+intervals[index]*86400000).toISOString();
+        db.prepare('UPDATE reviews SET due=?, interval_index=? WHERE lesson=?').run(due,index,m[1]);return json(res,200,{due});
+      }
+      if(req.method==='PUT' && (m=path.match(/^\/api\/settings\/([\w-]+)$/))) {
+        if(!['theme','dailyMinutes'].includes(m[1]) || typeof body.value!=='string' || body.value.length>50 || (m[1]==='theme'&&!['dark','light'].includes(body.value))) return json(res,400,{error:'Некорректная настройка'});
+        db.prepare('INSERT INTO settings VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value').run(m[1],body.value);return json(res,200,{ok:true});
+      }
+      if(req.method==='POST' && path==='/api/sql/run') {
+        const result=await runSQL(body.query);return json(res,result.ok?200:400,result);
+      }
+      if(req.method==='GET' && path==='/api/playground/draft') return json(res,200,db.prepare("SELECT code,version FROM drafts WHERE exercise='playground'").get()||{code:null,version:0});
+      if(req.method==='PUT' && path==='/api/playground/draft') {
+        if(typeof body.code!=='string'||Buffer.byteLength(body.code)>100000||!Number.isSafeInteger(body.version)||body.version<0)return json(res,400,{error:'Некорректный черновик'});
+        const version=body.version+1;const result=body.version===0?db.prepare('INSERT OR IGNORE INTO drafts VALUES(?,?,?,?)').run('playground',body.code,version,now()):db.prepare('UPDATE drafts SET code=?,version=?,updated=? WHERE exercise=? AND version=?').run(body.code,version,now(),'playground',body.version);
+        if(!result.changes)return json(res,409,{error:'Черновик изменился в другом окне. Скопируйте свой текст перед обновлением.'});
+        return json(res,200,{version});
+      }
+      if(req.method==='POST' && path==='/api/playground/run') {
+        if(req.headers['x-academy-development-proxy'])return json(res,403,{error:'Запуск кода через dev-прокси запрещён'});
+        const origin=req.headers.origin;
+        if(!origin || !/^127\.0\.0\.1:\d+$/.test(req.headers.host||'') || origin!==`http://${req.headers.host}`)return json(res,403,{error:'Runner доступен только через локальный адрес приложения'});
+        if(typeof body.code!=='string'||Buffer.byteLength(body.code)>100000||!['program','format'].includes(body.mode))return json(res,400,{error:'Некорректный код или режим'});
+        return json(res,200,await runner.run({exercise:'playground',code:body.code,mode:body.mode}));
+      }
+      if(req.method==='GET' && path==='/api/runner') {
+        if(req.headers['x-academy-development-proxy']) return json(res,200,{available:false,status:'Runner Unavailable',message:'Запуск кода через dev-прокси отключён. Откройте локальную собранную версию.'});
+        return json(res,200,await runner.status());
+      }
+      if(req.method==='GET' && (m=path.match(/^\/api\/exercises\/([\w-]+)\/attempts$/))) {
+        if(!catalog.lessons.some(l=>l.exercise?.id===m[1]))return json(res,404,{error:'Задание не найдено'});
+        return json(res,200,db.prepare('SELECT id,exercise,mode,status,created FROM exercise_attempts WHERE exercise=? ORDER BY id DESC LIMIT 50').all(m[1]));
+      }
+      if(req.method==='GET' && (m=path.match(/^\/api\/exercises\/([\w-]+)\/attempts\/(\d+)$/))) {
+        const attempt=db.prepare('SELECT * FROM exercise_attempts WHERE exercise=? AND id=?').get(m[1],Number(m[2]));
+        return attempt?json(res,200,attempt):json(res,404,{error:'Попытка не найдена'});
+      }
+      if(req.method==='POST' && (m=path.match(/^\/api\/exercises\/([\w-]+)\/run$/))) {
+        if(req.headers['x-academy-development-proxy'])return json(res,403,{error:'Запуск кода через dev-прокси запрещён'});
+        const origin=req.headers.origin;
+        if(!origin || !/^127\.0\.0\.1:\d+$/.test(req.headers.host||'') || origin!==`http://${req.headers.host}`)return json(res,403,{error:'Runner доступен только через локальный адрес приложения'});
+        if(!catalog.lessons.some(l=>l.exercise?.id===m[1]))return json(res,404,{error:'Задание не найдено'});
+        if(typeof body.code!=='string'||Buffer.byteLength(body.code)>100000||!['open','full'].includes(body.mode))return json(res,400,{error:'Некорректный код или режим проверки'});
+        const result=await runner.run({exercise:m[1],code:body.code,mode:body.mode});
+        if(!['Runner Unavailable','Internal Error'].includes(result.status)) db.prepare('INSERT INTO exercise_attempts(exercise,code,mode,status,output,created) VALUES(?,?,?,?,?,?)').run(m[1],body.code,body.mode,result.status,(result.output||'').slice(0,100000),now());
+        return json(res,200,result);
+      }
+
+      if(path.startsWith('/api/'))return json(res,404,{error:'Маршрут не найден'});
+      if(req.method!=='GET')return json(res,405,{error:'Метод не поддерживается'});
+      const dist=resolve('dist'); let file=resolve(dist,'.'+decodeURIComponent(path)); if(!file.startsWith(dist+'/') && file!==dist)return json(res,403,{error:'Доступ запрещён'});
+      if(!existsSync(file) || file===dist) file=join(dist,'index.html');
+      if(!existsSync(file))return json(res,404,{error:'Интерфейс не собран. Выполните npm run build.'});
+      const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml'};res.writeHead(200,{'Content-Type':types[extname(file)] || 'application/octet-stream','X-Content-Type-Options':'nosniff'});res.end(readFileSync(file));
+    } catch(e) { console.error(e); if(!res.headersSent)json(res,500,{error:'Внутренняя ошибка сервера'}); else res.end(); }
+  });
+  return {server,db};
+}
