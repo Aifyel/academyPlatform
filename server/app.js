@@ -6,6 +6,7 @@ import { migrate } from './database.js';
 import { exportBackup, importBackup } from './backup.js';
 import { createDockerRunner } from './runner.js';
 import { createSafetyBackup } from './local-backup.js';
+import { validDate,validatePlan } from './daily-plans.js';
 import { validateDesign } from './designs.js';
 import { runSQL } from './sql.js';
 import { randomUUID } from 'node:crypto';
@@ -18,7 +19,7 @@ export function createApp(dbPath = ':memory:', options = {}) {
   const db = new DatabaseSync(dbPath);
   try {
     const version=db.prepare('PRAGMA user_version').get().user_version;
-    if(existed && version>=0 && version<3) createSafetyBackup(db,dbPath,'migration');
+    if(existed && version>=0 && version<4) createSafetyBackup(db,dbPath,'migration');
     migrate(db);
   } catch (error) { db.close(); throw error; }
   const lesson = id => catalog.lessons.find(x => x.id === id);
@@ -51,6 +52,25 @@ export function createApp(dbPath = ':memory:', options = {}) {
       if(req.method==='POST' && path==='/api/backup/import') {
         try { importBackup(db,body,catalog,()=>createSafetyBackup(db,dbPath,'import')); return json(res,200,{ok:true}); }
         catch(error) { return json(res,400,{error:`Не удалось импортировать копию: ${error.message}`}); }
+      }
+      if(req.method==='GET' && /^\/api\/daily-plans\//.test(path)) {
+        const date=path.slice('/api/daily-plans/'.length);if(!validDate(date))return json(res,400,{error:'Некорректная дата плана'});
+        const row=db.prepare('SELECT * FROM daily_plans WHERE date=?').get(date);
+        return row?json(res,200,{...row,items:JSON.parse(row.items)}):json(res,200,{date,version:0,minutes:null,items:null});
+      }
+      if(req.method==='PUT' && /^\/api\/daily-plans\//.test(path)) {
+        const date=path.slice('/api/daily-plans/'.length);const error=validatePlan(date,body.minutes,body.items,catalog);
+        if(error||!Number.isSafeInteger(body.version)||body.version<0)return json(res,400,{error:error||'Некорректная версия'});
+        const version=body.version+1,updated=now();let result;
+        const cleanItems=body.items.map(({id,kind,lesson,minutes,done})=>({id,kind,lesson,minutes,done}));
+        db.exec('BEGIN IMMEDIATE');
+        try {
+          result=body.version===0?db.prepare('INSERT OR IGNORE INTO daily_plans VALUES(?,?,?,?,?)').run(date,body.minutes,JSON.stringify(cleanItems),version,updated):db.prepare('UPDATE daily_plans SET minutes=?,items=?,version=?,updated=? WHERE date=? AND version=?').run(body.minutes,JSON.stringify(cleanItems),version,updated,date,body.version);
+          if(result.changes)db.prepare("INSERT INTO settings VALUES('dailyMinutes',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").run(String(body.minutes));
+          db.exec('COMMIT');
+        } catch(error) {db.exec('ROLLBACK');throw error}
+        if(!result.changes)return json(res,409,{error:'План изменён в другом окне. Сохраните свои изменения перед обновлением.'});
+        return json(res,200,{date,version,updated});
       }
       if(req.method==='GET' && path==='/api/designs') return json(res,200,db.prepare('SELECT id,title,version,updated FROM design_solutions ORDER BY updated DESC').all());
       if(req.method==='POST' && path==='/api/designs') {

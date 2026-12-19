@@ -25,7 +25,7 @@ test('backup round-trip restores persisted data and malformed import leaves data
 }finally{await app.close()}});
 test('backup rejects duplicate IDs, unknown lessons and future formats',async()=>{const app=await setup();try{
  const snapshot=(await request(app.base,'/api/backup')).data;
- for(const mutate of [s=>s.version=4,s=>s.data.bookmarks=[{lesson:'missing'}],s=>s.data.bookmarks=[{lesson:'slices'},{lesson:'slices'}]]){const invalid=structuredClone(snapshot);mutate(invalid);assert.equal((await request(app.base,'/api/backup/import','POST',invalid)).status,400)}
+ for(const mutate of [s=>s.version=5,s=>s.data.bookmarks=[{lesson:'missing'}],s=>s.data.bookmarks=[{lesson:'slices'},{lesson:'slices'}]]){const invalid=structuredClone(snapshot);mutate(invalid);assert.equal((await request(app.base,'/api/backup/import','POST',invalid)).status,400)}
 }finally{await app.close()}});
 test('simultaneous draft updates with same version cannot overwrite each other',async()=>{const dir=mkdtempSync(join(tmpdir(),'academy-cas-'));const path=join(dir,'data.db');const a=await setup(path),b=await setup(path);try{
  const results=await Promise.all([request(a.base,'/api/drafts/sum-positive','PUT',{code:'first',version:0}),request(b.base,'/api/drafts/sum-positive','PUT',{code:'second',version:0})]);
@@ -55,7 +55,7 @@ test('design diagrams use versioned updates and are included in backups',async()
  const loaded=(await request(app.base,'/api/designs/'+id)).data;assert.deepEqual(loaded.diagram,diagram);
  assert.equal((await request(app.base,'/api/designs/'+id,'PUT',{title:'Changed',diagram,version:1})).status,200);
  assert.equal((await request(app.base,'/api/designs/'+id,'PUT',{title:'Stale',diagram,version:1})).status,409);
- const backup=(await request(app.base,'/api/backup')).data;assert.equal(backup.version,3);assert.equal(backup.data.design_solutions.length,1);
+ const backup=(await request(app.base,'/api/backup')).data;assert.equal(backup.version,4);assert.equal(backup.data.design_solutions.length,1);
  assert.equal((await request(app.base,'/api/designs/'+id,'DELETE',{version:1})).status,409);
  assert.equal((await request(app.base,'/api/designs/'+id,'DELETE',{version:2})).status,200);
  assert.equal((await request(app.base,'/api/backup/import','POST',backup)).status,200);
@@ -86,3 +86,20 @@ test('image download requires confirmation, loopback origin and no dev proxy',as
  assert.equal((await send({confirmed:true})).status,403);assert.equal((await send({confirmed:true},{origin:app.base,'x-academy-development-proxy':'1'})).status,403);assert.equal((await send({confirmed:false},{origin:app.base})).status,400);assert.equal(calls,0);
  assert.equal((await send({confirmed:true},{origin:app.base})).status,200);assert.equal(calls,1);
 }finally{await app.close()}});
+test('daily plan validates, persists with version conflicts and survives backup',async()=>{const dir=mkdtempSync(join(tmpdir(),'academy-plan-'));const file=join(dir,'academy.db');let app=await setup(file);try{
+ const date='2026-12-19',path='/api/daily-plans/'+date;
+ const items=[{id:'lesson-functions',kind:'lesson',lesson:'functions',minutes:15,done:false},{id:'review-slices',kind:'review',lesson:'slices',minutes:5,done:true}];
+ assert.equal((await request(app.base,path)).data.version,0);
+ assert.equal((await request(app.base,path,'PUT',{minutes:20,items,version:0})).data.version,1);
+ assert.equal((await request(app.base,path,'PUT',{minutes:30,items,version:0})).status,409);
+ assert.equal((await request(app.base,'/api/state')).data.settings.find(x=>x.key==='dailyMinutes').value,'20');
+ assert.equal((await request(app.base,'/api/daily-plans/2026-02-30')).status,400);
+ assert.equal((await request(app.base,path,'PUT',{minutes:10,items,version:1})).status,400);
+ assert.equal((await request(app.base,path,'PUT',{minutes:30,items:[...items,items[0]],version:1})).status,400);
+ const snapshot=(await request(app.base,'/api/backup')).data;assert.equal(snapshot.data.daily_plans.length,1);
+ await app.close();app=await setup(file);let loaded=(await request(app.base,path)).data;assert.deepEqual(loaded.items,items);assert.equal(loaded.version,1);
+ assert.equal((await request(app.base,path,'PUT',{minutes:30,items:[],version:1})).status,200);
+ assert.equal((await request(app.base,'/api/backup/import','POST',snapshot)).status,200);
+ loaded=(await request(app.base,path)).data;assert.deepEqual(loaded.items,items);assert.equal(loaded.version,1);
+}finally{await app.close();rmSync(dir,{recursive:true,force:true})}});
+test('v3 backup imports without daily plans',async()=>{const app=await setup();try{const snapshot=(await request(app.base,'/api/backup')).data;snapshot.version=3;delete snapshot.data.daily_plans;assert.equal((await request(app.base,'/api/backup/import','POST',snapshot)).status,200)}finally{await app.close()}});

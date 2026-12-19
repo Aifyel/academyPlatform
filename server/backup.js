@@ -1,4 +1,5 @@
 import { validateDesign } from './designs.js';
+import { validatePlan } from './daily-plans.js';
 // Portable JSON snapshots. Imports replace all supported rows in one transaction.
 const schema = {
   progress: ['lesson','completed','quiz_passed','updated'],
@@ -8,16 +9,17 @@ const schema = {
   reviews: ['lesson','due','interval_index'],
   settings: ['key','value'],
   exercise_attempts: ['id','exercise','code','mode','status','output','created'],
-  design_solutions: ['id','title','diagram','version','updated']
+  design_solutions: ['id','title','diagram','version','updated'],
+  daily_plans: ['date','minutes','items','version','updated']
 };
 export function exportBackup(db) {
   const data={};
   for(const [table,columns] of Object.entries(schema)) data[table]=db.prepare(`SELECT ${columns.join(',')} FROM ${table}`).all();
-  return {format:'go-backend-academy',version:3,exportedAt:new Date().toISOString(),data};
+  return {format:'go-backend-academy',version:4,exportedAt:new Date().toISOString(),data};
 }
 export function importBackup(db, backup, catalog, beforeImport = () => {}) {
   const fail=message=>{throw new Error(message)};
-  if(!backup || backup.format!=='go-backend-academy' || ![1,2,3].includes(backup.version) || !backup.data || typeof backup.data!=='object' || Array.isArray(backup.data)) fail('Неподдерживаемый формат или версия копии');
+  if(!backup || backup.format!=='go-backend-academy' || ![1,2,3,4].includes(backup.version) || !backup.data || typeof backup.data!=='object' || Array.isArray(backup.data)) fail('Неподдерживаемый формат или версия копии');
   const lessonIds=new Set(catalog.lessons.map(l=>l.id));
   const exerciseIds=new Set(catalog.lessons.filter(l=>l.exercise).map(l=>l.exercise.id));
   exerciseIds.add('playground');
@@ -26,6 +28,7 @@ export function importBackup(db, backup, catalog, beforeImport = () => {}) {
   const data={...backup.data};
   if(backup.version===1 && data.exercise_attempts===undefined) data.exercise_attempts=[];
   if(backup.version<3 && data.design_solutions===undefined) data.design_solutions=[];
+  if(backup.version<4 && data.daily_plans===undefined) data.daily_plans=[];
   for(const [table,columns] of Object.entries(schema)) {
     const rows=data[table];
     if(!Array.isArray(rows) || rows.length>10000) fail(`Некорректная таблица ${table}`);
@@ -41,6 +44,10 @@ export function importBackup(db, backup, catalog, beforeImport = () => {}) {
       if(table==='drafts'&&(!text(row.code)||!Number.isSafeInteger(row.version)||row.version<1||!timestamp(row.updated)))fail('Некорректный черновик');
       if(table==='notes'&&(!text(row.text)||!timestamp(row.updated)))fail('Некорректная заметка');
       if(table==='reviews'&&(!timestamp(row.due)||!Number.isInteger(row.interval_index)||row.interval_index<0||row.interval_index>6))fail('Некорректное повторение');
+      if(table==='daily_plans') {
+        let items;try{items=JSON.parse(row.items)}catch{fail('Некорректный план в копии')}
+        if(!text(row.items,200000)||validatePlan(row.date,row.minutes,items,catalog)||!Number.isSafeInteger(row.version)||row.version<1||!timestamp(row.updated))fail('Некорректный план в копии');
+      }
       if(table==='design_solutions') {
         let diagram;try{diagram=JSON.parse(row.diagram)}catch{fail('Некорректная схема в копии')}
         if(!/^[a-zA-Z0-9_-]{1,64}$/.test(id)||!text(row.diagram,200000)||validateDesign(row.title,diagram)||!Number.isSafeInteger(row.version)||row.version<1||!timestamp(row.updated))fail('Некорректная схема в копии');
