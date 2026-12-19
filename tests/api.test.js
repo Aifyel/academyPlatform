@@ -103,3 +103,11 @@ test('daily plan validates, persists with version conflicts and survives backup'
  loaded=(await request(app.base,path)).data;assert.deepEqual(loaded.items,items);assert.equal(loaded.version,1);
 }finally{await app.close();rmSync(dir,{recursive:true,force:true})}});
 test('v3 backup imports without daily plans',async()=>{const app=await setup();try{const snapshot=(await request(app.base,'/api/backup')).data;snapshot.version=3;delete snapshot.data.daily_plans;assert.equal((await request(app.base,'/api/backup/import','POST',snapshot)).status,200)}finally{await app.close()}});
+test('module diagnostic validates complete answers, explains results without changing progress',async()=>{const app=await setup();try{
+ const catalog=(await request(app.base,'/api/catalog')).data;const module=catalog.modules[0];const questions=module.lessons.map(id=>catalog.lessons.find(l=>l.id===id));
+ for(const body of [{module:'unknown',answers:[]},{module:module.id,answers:[]},{module:module.id,answers:questions.map(()=>99)},{module:module.id,answers:questions.map(()=>null)}])assert.equal((await request(app.base,'/api/diagnostic','POST',body)).status,400);
+ const before=(await request(app.base,'/api/backup')).data.data;
+ const result=await request(app.base,'/api/diagnostic','POST',{module:module.id,answers:questions.map(()=>0)});
+ assert.equal(result.status,200);assert.equal(result.data.results[0].correct,true);assert.equal(result.data.total,questions.length);assert.equal(result.data.correct,result.data.results.filter(r=>r.correct).length);assert.deepEqual(result.data.results.map(r=>r.lesson),module.lessons);assert.ok(result.data.results.every(r=>typeof r.explanation==='string'));
+ assert.deepEqual((await request(app.base,'/api/backup')).data.data,before);
+}finally{await app.close()}});

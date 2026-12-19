@@ -45,6 +45,14 @@ export function createApp(dbPath = ':memory:', options = {}) {
       if (req.method==='GET' && path==='/api/catalog') {
         return json(res,200,{...catalog,lessons:catalog.lessons.map(l=>({...l,question:{prompt:l.question.prompt,options:l.question.options},exercise:l.exercise && {...l.exercise,solution:undefined}}))});
       }
+      if(req.method==='POST' && path==='/api/diagnostic') {
+        const module=catalog.modules.find(m=>m.id===body?.module);
+        if(!module)return json(res,400,{error:'Выберите модуль'});
+        const questions=module.lessons.map(id=>lesson(id));
+        if(!Array.isArray(body.answers)||body.answers.length!==questions.length || body.answers.some((a,i)=>!Number.isInteger(a)||a<0||a>=questions[i].question.options.length))return json(res,400,{error:'Ответьте на каждый вопрос модуля'});
+        const results=questions.map((l,i)=>({lesson:l.id,correct:body.answers[i]===l.question.answer,explanation:l.question.explanation}));
+        return json(res,200,{module:module.id,total:results.length,correct:results.filter(r=>r.correct).length,results});
+      }
       if (req.method==='GET' && path==='/api/state') return json(res,200,{
         progress:db.prepare('SELECT * FROM progress').all(),drafts:db.prepare('SELECT * FROM drafts').all(),notes:db.prepare('SELECT * FROM notes').all(),bookmarks:db.prepare('SELECT * FROM bookmarks').all(),reviews:db.prepare('SELECT * FROM reviews').all(),settings:db.prepare('SELECT * FROM settings').all(),solved:db.prepare("SELECT DISTINCT exercise FROM exercise_attempts WHERE mode='full' AND status='Accepted'").all()
       });
