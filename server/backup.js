@@ -15,7 +15,7 @@ export function exportBackup(db) {
   for(const [table,columns] of Object.entries(schema)) data[table]=db.prepare(`SELECT ${columns.join(',')} FROM ${table}`).all();
   return {format:'go-backend-academy',version:3,exportedAt:new Date().toISOString(),data};
 }
-export function importBackup(db, backup, catalog) {
+export function importBackup(db, backup, catalog, beforeImport = () => {}) {
   const fail=message=>{throw new Error(message)};
   if(!backup || backup.format!=='go-backend-academy' || ![1,2,3].includes(backup.version) || !backup.data || typeof backup.data!=='object' || Array.isArray(backup.data)) fail('Неподдерживаемый формат или версия копии');
   const lessonIds=new Set(catalog.lessons.map(l=>l.id));
@@ -49,6 +49,7 @@ export function importBackup(db, backup, catalog) {
       if(table==='settings'&&(!['theme','dailyMinutes'].includes(id)||!text(row.value,50)||(id==='theme'&&!['dark','light'].includes(row.value))))fail('Некорректная настройка');
     }
   }
+  beforeImport();
   db.exec('BEGIN IMMEDIATE');
   try{
     for(const [table,columns] of Object.entries(schema)){

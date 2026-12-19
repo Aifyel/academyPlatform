@@ -5,6 +5,7 @@ import { createServer } from 'node:http';
 import { migrate } from './database.js';
 import { exportBackup, importBackup } from './backup.js';
 import { createDockerRunner } from './runner.js';
+import { createSafetyBackup } from './local-backup.js';
 import { validateDesign } from './designs.js';
 import { runSQL } from './sql.js';
 import { randomUUID } from 'node:crypto';
@@ -13,8 +14,13 @@ const catalog = JSON.parse(readFileSync(new URL('../content/catalog.json', impor
 const json = (res, code, data) => { res.writeHead(code, {'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}); res.end(JSON.stringify(data)); };
 export function createApp(dbPath = ':memory:', options = {}) {
   const runner = options.runner || createDockerRunner({enabled:process.env.ACADEMY_DISABLE_DOCKER_RUNNER!=='1'});
+  const existed=dbPath!==':memory:' && existsSync(dbPath);
   const db = new DatabaseSync(dbPath);
-  try { migrate(db); } catch (error) { db.close(); throw error; }
+  try {
+    const version=db.prepare('PRAGMA user_version').get().user_version;
+    if(existed && version>=0 && version<3) createSafetyBackup(db,dbPath,'migration');
+    migrate(db);
+  } catch (error) { db.close(); throw error; }
   const lesson = id => catalog.lessons.find(x => x.id === id);
   const now = () => new Date().toISOString();
   const server = createServer(async (req,res) => {
@@ -43,7 +49,7 @@ export function createApp(dbPath = ':memory:', options = {}) {
       });
       if(req.method==='GET' && path==='/api/backup') return json(res,200,exportBackup(db));
       if(req.method==='POST' && path==='/api/backup/import') {
-        try { importBackup(db,body,catalog); return json(res,200,{ok:true}); }
+        try { importBackup(db,body,catalog,()=>createSafetyBackup(db,dbPath,'import')); return json(res,200,{ok:true}); }
         catch(error) { return json(res,400,{error:`Не удалось импортировать копию: ${error.message}`}); }
       }
       if(req.method==='GET' && path==='/api/designs') return json(res,200,db.prepare('SELECT id,title,version,updated FROM design_solutions ORDER BY updated DESC').all());
@@ -110,7 +116,7 @@ export function createApp(dbPath = ':memory:', options = {}) {
         db.prepare('UPDATE reviews SET due=?, interval_index=? WHERE lesson=?').run(due,index,m[1]);return json(res,200,{due});
       }
       if(req.method==='PUT' && (m=path.match(/^\/api\/settings\/([\w-]+)$/))) {
-        if(!['theme','dailyMinutes'].includes(m[1]) || typeof body.value!=='string' || body.value.length>50 || (m[1]==='theme'&&!['dark','light'].includes(body.value))) return json(res,400,{error:'Некорректная настройка'});
+        if(!['theme','dailyMinutes'].includes(m[1]) || typeof body.value!=='string' || body.value.length>50 || (m[1]==='theme'&&!['dark','light'].includes(body.value)) || (m[1]==='dailyMinutes'&&(!/^\d+$/.test(body.value)||Number(body.value)<5||Number(body.value)>240))) return json(res,400,{error:'Некорректная настройка'});
         db.prepare('INSERT INTO settings VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value').run(m[1],body.value);return json(res,200,{ok:true});
       }
       if(req.method==='POST' && path==='/api/sql/run') {
@@ -129,6 +135,13 @@ export function createApp(dbPath = ':memory:', options = {}) {
         if(!origin || !/^127\.0\.0\.1:\d+$/.test(req.headers.host||'') || origin!==`http://${req.headers.host}`)return json(res,403,{error:'Runner доступен только через локальный адрес приложения'});
         if(typeof body.code!=='string'||Buffer.byteLength(body.code)>100000||!['program','format'].includes(body.mode))return json(res,400,{error:'Некорректный код или режим'});
         return json(res,200,await runner.run({exercise:'playground',code:body.code,mode:body.mode}));
+      }
+      if(req.method==='POST' && path==='/api/runner/image') {
+        if(req.headers['x-academy-development-proxy'])return json(res,403,{error:'Загрузка через dev-прокси запрещена'});
+        const origin=req.headers.origin;
+        if(!origin || !/^127\.0\.0\.1:\d+$/.test(req.headers.host||'') || origin!==`http://${req.headers.host}`)return json(res,403,{error:'Подготовка Runner доступна только локально'});
+        if(body.confirmed!==true)return json(res,400,{error:'Необходимо подтвердить загрузку образа'});
+        return json(res,200,await runner.prepareImage());
       }
       if(req.method==='GET' && path==='/api/runner') {
         if(req.headers['x-academy-development-proxy']) return json(res,200,{available:false,status:'Runner Unavailable',message:'Запуск кода через dev-прокси отключён. Откройте локальную собранную версию.'});

@@ -4,7 +4,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {randomBytes} from 'node:crypto';
 
-// Images are never downloaded or selected from a request.
+// Only a fixed image may be downloaded after explicit local confirmation.
 const IMAGE = 'golang:1.26';
 const MAX_OUTPUT=100_000;
 const availableExercises = new Set(['sum-positive','playground']);
@@ -52,8 +52,21 @@ export function createDockerRunner({enabled=true,runCommand=command}={}) {
   const info=await runCommand('docker',['info','--format','{{.ServerVersion}}'],{timeout:5000,maxOutput:2000});
   if(info.code!==0 || info.timedOut || info.failed)return {available:false,status:'Runner Unavailable',message:'Docker недоступен. Проверьте запуск Docker Desktop.'};
   const image=await runCommand('docker',['image','inspect',IMAGE],{timeout:5000,maxOutput:2000});
-  if(image.code!==0 || image.timedOut || image.failed)return {available:false,status:'Runner Unavailable',message:`Образ ${IMAGE} отсутствует локально. Приложение не загружает его автоматически.`};
+  if(image.code!==0 || image.timedOut || image.failed)return {available:false,status:'Runner Unavailable',reason:'image_missing',canDownload:true,image:IMAGE,message:`Образ ${IMAGE} отсутствует локально. Его можно загрузить из Docker Hub.`};
   return {available:true,status:'Ready',message:'Docker Runner включён. Проверка работает в контейнере без сети.',image:IMAGE};
+ }
+ async function prepareImage(){
+  if(busy)return {available:false,status:'Runner Unavailable',message:'Другая операция Runner уже выполняется.'};
+  busy=true;
+  try{
+   const initial=await status();
+   if(initial.available || !initial.canDownload)return initial;
+   const pull=await runCommand('docker',['pull',IMAGE],{timeout:600000,maxOutput:5000});
+   if(pull.timedOut)return {available:false,status:'Runner Unavailable',message:'Время загрузки образа истекло. Проверьте интернет и повторите попытку.'};
+   if(pull.failed||pull.code!==0)return {available:false,status:'Runner Unavailable',message:'Docker не смог загрузить образ. Проверьте интернет и Docker Desktop.',detail:pull.output?.slice(-2000)||''};
+   return await status();
+  }catch{return {available:false,status:'Runner Unavailable',message:'Не удалось загрузить образ.'}}
+  finally{busy=false}
  }
  async function run({exercise,code,mode}) {
   if(!availableExercises.has(exercise))return {status:'Internal Error',message:'Тесты для задания не найдены.',output:''};
@@ -92,5 +105,5 @@ export function createDockerRunner({enabled=true,runCommand=command}={}) {
    busy=false;
   }
  }
- return {status,run};
+ return {status,run,prepareImage};
 }

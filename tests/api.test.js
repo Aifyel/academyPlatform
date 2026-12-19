@@ -81,3 +81,8 @@ test('local service refuses non-loopback Host names',async()=>{const app=await s
  const bad=await new Promise((resolve,reject)=>{const req=httpRequest(app.base+'/api/state',{headers:{host:'attacker.example'}},res=>{res.resume();resolve(res.statusCode)});req.on('error',reject);req.end()});assert.equal(bad,403);
  const invalidOrigin=await fetch(app.base+'/api/lessons/functions/complete',{method:'POST',headers:{'content-type':'application/json',origin:'not-a-url'},body:'{}'});assert.equal(invalidOrigin.status,403);
 }finally{await app.close()}});
+test('image download requires confirmation, loopback origin and no dev proxy',async()=>{let calls=0;const runner={prepareImage:async()=>{calls++;return {available:true}},status:async()=>({available:false})};const app=await setup(':memory:',{runner});try{
+ const send=(body,headers={})=>fetch(app.base+'/api/runner/image',{method:'POST',headers:{'content-type':'application/json',...headers},body:JSON.stringify(body)});
+ assert.equal((await send({confirmed:true})).status,403);assert.equal((await send({confirmed:true},{origin:app.base,'x-academy-development-proxy':'1'})).status,403);assert.equal((await send({confirmed:false},{origin:app.base})).status,400);assert.equal(calls,0);
+ assert.equal((await send({confirmed:true},{origin:app.base})).status,200);assert.equal(calls,1);
+}finally{await app.close()}});

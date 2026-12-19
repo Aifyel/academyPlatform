@@ -37,3 +37,11 @@ test('Go Playground stages standalone code and uses isolated go run and gofmt',a
 });
 
 test('remote Docker context is refused before running any code',async()=>{const calls=[];const r=createDockerRunner({enabled:true,runCommand:async(cmd,args)=>{calls.push(args);return {code:0,output:'tcp://192.0.2.1:2375'}}});const status=await r.status();assert.equal(status.available,false);assert.match(status.message,/локальным/);assert.equal(calls.length,1)});
+test('missing image requires explicit preparation and fixed image only',async()=>{
+ const calls=[];let installed=false;const exec=async(cmd,args)=>{calls.push(args);if(args[0]==='context')return {code:0,output:'npipe:////./pipe/docker_engine'};if(args[0]==='image')return {code:installed?0:1,output:''};if(args[0]==='pull'){assert.deepEqual(args,['pull','golang:1.26']);installed=true;return {code:0,output:'done'}}return {code:0,output:''}};
+ const r=createDockerRunner({runCommand:exec});assert.equal((await r.status()).canDownload,true);assert.equal(calls.some(c=>c[0]==='pull'),false);assert.equal((await r.prepareImage()).available,true);assert.equal(calls.filter(c=>c[0]==='pull').length,1);
+});
+test('image preparation refuses remote Docker and reports pull errors',async()=>{
+ let pulled=false;const remote=createDockerRunner({runCommand:async(cmd,args)=>{if(args[0]==='pull')pulled=true;return {code:0,output:'tcp://192.0.2.1:2375'}}});assert.equal((await remote.prepareImage()).available,false);assert.equal(pulled,false);
+ const failure=createDockerRunner({runCommand:async(cmd,args)=>{if(args[0]==='context')return {code:0,output:'unix:///var/run/docker.sock'};if(args[0]==='image')return {code:1,output:''};if(args[0]==='pull')return {code:1,output:'connection failed'};return {code:0,output:''}}});const res=await failure.prepareImage();assert.equal(res.available,false);assert.match(res.detail,/connection failed/);
+});

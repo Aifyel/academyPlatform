@@ -1,0 +1,21 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtempSync,readdirSync,rmSync,writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {DatabaseSync} from 'node:sqlite';
+import {createApp} from '../server/app.js';
+async function open(path){const app=createApp(path);await new Promise(r=>app.server.listen(0,'127.0.0.1',r));return {...app,base:`http://127.0.0.1:${app.server.address().port}`,close:async()=>{await new Promise(r=>app.server.close(r));app.db.close()}}}
+async function req(url,method='GET',data){const r=await fetch(url,{method,headers:data?{'content-type':'application/json'}:{},body:data?JSON.stringify(data):undefined});return {status:r.status,data:await r.json()}}
+test('import snapshots the previous state',async()=>{const dir=mkdtempSync(join(tmpdir(),'academy-snapshot-'));const app=await open(join(dir,'academy.db'));try{
+ await req(app.base+'/api/notes/slices','PUT',{text:'snapshot text'});const payload=(await req(app.base+'/api/backup')).data;await req(app.base+'/api/notes/slices','PUT',{text:'current text'});
+ const r=await req(app.base+'/api/backup/import','POST',payload);assert.equal(r.status,200);assert.equal((await req(app.base+'/api/state')).data.notes[0].text,'snapshot text');
+ const files=readdirSync(join(dir,'backups'));assert.equal(files.length,1);const backup=new DatabaseSync(join(dir,'backups',files[0]),{readOnly:true});try{assert.equal(backup.prepare('SELECT text FROM notes').get().text,'current text')}finally{backup.close()}
+}finally{await app.close();rmSync(dir,{recursive:true,force:true})}});
+test('backup failure prevents import and preserves data',async()=>{const dir=mkdtempSync(join(tmpdir(),'academy-snapshot-'));const app=await open(join(dir,'academy.db'));try{
+ await req(app.base+'/api/notes/slices','PUT',{text:'old'});const snapshot=(await req(app.base+'/api/backup')).data;await req(app.base+'/api/notes/slices','PUT',{text:'keep'});writeFileSync(join(dir,'backups'),'not a folder');
+ assert.equal((await req(app.base+'/api/backup/import','POST',snapshot)).status,400);assert.equal((await req(app.base+'/api/state')).data.notes[0].text,'keep');
+}finally{await app.close();rmSync(dir,{recursive:true,force:true})}});
+test('migration snapshots existing database before update',async()=>{const dir=mkdtempSync(join(tmpdir(),'academy-upgrade-'));const file=join(dir,'academy.db');const db=new DatabaseSync(file);db.exec("CREATE TABLE notes(lesson TEXT PRIMARY KEY,text TEXT NOT NULL,updated TEXT NOT NULL); INSERT INTO notes VALUES('slices','keep','now'); CREATE TABLE progress(lesson TEXT PRIMARY KEY,completed INTEGER NOT NULL DEFAULT 0,quiz_passed INTEGER NOT NULL DEFAULT 0,updated TEXT NOT NULL); CREATE TABLE drafts(exercise TEXT PRIMARY KEY,code TEXT NOT NULL,version INTEGER NOT NULL,updated TEXT NOT NULL); CREATE TABLE bookmarks(lesson TEXT PRIMARY KEY); CREATE TABLE reviews(lesson TEXT PRIMARY KEY,due TEXT NOT NULL,interval_index INTEGER NOT NULL DEFAULT 0); CREATE TABLE settings(key TEXT PRIMARY KEY,value TEXT NOT NULL); PRAGMA user_version=1");db.close();
+ const app=await open(file);try{assert.equal(app.db.prepare('PRAGMA user_version').get().user_version,3);assert.equal(app.db.prepare('SELECT text FROM notes').get().text,'keep');const backups=readdirSync(join(dir,'backups'));assert.equal(backups.length,1);const saved=new DatabaseSync(join(dir,'backups',backups[0]),{readOnly:true});try{assert.equal(saved.prepare('PRAGMA user_version').get().user_version,1)}finally{saved.close()}}finally{await app.close();rmSync(dir,{recursive:true,force:true})}
+});

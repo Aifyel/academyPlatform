@@ -1,4 +1,4 @@
-# Initial source setup for Windows. It does not download Docker or a container image.
+﻿# The fixed Go image is downloaded only after confirmation.
 $ErrorActionPreference = 'Stop'
 $Root = Split-Path -Parent $PSScriptRoot
 Set-Location $Root
@@ -24,7 +24,17 @@ if (-not (Get-Command docker.exe -ErrorAction SilentlyContinue)) {
   if ($LASTEXITCODE -ne 0) { Write-Warning 'Docker daemon недоступен. Запустите Docker Desktop перед использованием Go Runner.' }
   else {
     & docker.exe image inspect golang:1.26 2>$null | Out-Null
-    if ($LASTEXITCODE -ne 0) { Write-Warning 'Образ golang:1.26 отсутствует локально. См. RUNNER.md; автоматической загрузки нет.' }
+    if ($LASTEXITCODE -ne 0) {
+      $download = Read-Host 'Образ golang:1.26 отсутствует. Скачать официальный образ из Docker Hub? [y/N]'
+      if ($download -match '^[yYдД]$') {
+        if ($env:DOCKER_HOST -and $env:DOCKER_HOST -notmatch '^(unix|npipe)://') { throw 'Сетевой DOCKER_HOST запрещён.' }
+        $endpoint = & docker.exe context inspect --format '{{.Endpoints.docker.Host}}'
+        if ($LASTEXITCODE -ne 0 -or $endpoint -notmatch '^(unix|npipe)://') { throw 'Требуется локальный Docker context (unix/npipe).' }
+        Write-Host 'Загрузка образа. Подпись издателя не проверяется автоматически.'
+        & docker.exe pull golang:1.26
+        if ($LASTEXITCODE -ne 0) { Write-Warning 'Загрузка не удалась. Её можно повторить в приложении.' }
+      }
+    }
     else { Write-Host 'Docker и локальный образ обнаружены; реальная проверка Runner ещё необходима.' }
   }
 }
