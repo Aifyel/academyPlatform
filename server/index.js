@@ -1,0 +1,10 @@
+import { mkdirSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+import { createApp } from './app.js';
+const dataDir=process.env.ACADEMY_DATA_DIR || join(process.env.LOCALAPPDATA || join(homedir(),'.local','share'),'GoBackendAcademy');
+mkdirSync(dataDir,{recursive:true});
+const {server,db}=createApp(join(dataDir,'academy.db'));
+const port=Number(process.env.PORT || 3001);
+server.listen(port,'127.0.0.1',()=>console.log(`Go Backend Academy: http://127.0.0.1:${port} | Данные: ${dataDir}`));
+function shutdown(){server.close(()=>{db.close();process.exit(0)});} process.on('SIGINT',shutdown);process.on('SIGTERM',shutdown);

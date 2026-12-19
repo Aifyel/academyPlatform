@@ -1,0 +1,83 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtempSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {createApp} from '../server/app.js';
+import {request as httpRequest} from 'node:http';
+
+async function setup(path=':memory:',options={}) { const app=createApp(path,options); await new Promise(r=>app.server.listen(0,'127.0.0.1',r)); const base=`http://127.0.0.1:${app.server.address().port}`;return {...app,base,close:async()=>{await new Promise(r=>app.server.close(r));app.db.close()}}; }
+async function request(base,path,method='GET',body) {const r=await fetch(base+path,{method,headers:body?{'content-type':'application/json'}:{},body:body?JSON.stringify(body):undefined});return {status:r.status,data:await r.json()};}
+test('catalogue has unique references and valid questions, without exposed answers',async()=>{const app=await setup();try{const {data}=await request(app.base,'/api/catalog');const ids=data.lessons.map(x=>x.id);assert.equal(new Set(ids).size,ids.length);for(const m of data.modules){for(const id of m.lessons)assert.ok(ids.includes(id))}for(const l of data.lessons){assert.ok(l.theory&&l.example&&l.backend&&l.mistake);assert.ok(l.question.options.length>1);assert.equal(l.question.answer,undefined)}}finally{await app.close()}});
+test('quiz validation, progress and review schedule are idempotent',async()=>{const app=await setup();try{assert.equal((await request(app.base,'/api/lessons/functions/quiz','POST',{answer:10})).status,400);let q=await request(app.base,'/api/lessons/functions/quiz','POST',{answer:1});assert.equal(q.data.correct,false);q=await request(app.base,'/api/lessons/functions/quiz','POST',{answer:0});assert.equal(q.data.correct,true);await request(app.base,'/api/lessons/functions/complete','POST',{});await request(app.base,'/api/lessons/functions/complete','POST',{});let state=(await request(app.base,'/api/state')).data;assert.equal(state.progress.length,1);assert.equal(state.progress[0].quiz_passed,1);assert.equal(state.reviews.length,1);await request(app.base,'/api/reviews/functions','POST',{remembered:true});state=(await request(app.base,'/api/state')).data;assert.equal(state.reviews[0].interval_index,1);await request(app.base,'/api/reviews/functions','POST',{remembered:false});state=(await request(app.base,'/api/state')).data;assert.equal(state.reviews[0].interval_index,0)}finally{await app.close()}});
+test('draft survives restart and detects stale versions',async()=>{const dir=mkdtempSync(join(tmpdir(),'academy-test-'));const path=join(dir,'data.db');let app=await setup(path);try{let result=await request(app.base,'/api/drafts/sum-positive','PUT',{code:'package solution',version:0});assert.equal(result.data.version,1);result=await request(app.base,'/api/drafts/sum-positive','PUT',{code:'stale',version:0});assert.equal(result.status,409);await app.close();app=await setup(path);let state=(await request(app.base,'/api/state')).data;assert.equal(state.drafts[0].code,'package solution');assert.equal(state.drafts[0].version,1);result=await request(app.base,'/api/drafts/sum-positive','PUT',{code:'new',version:1});assert.equal(result.data.version,2)}finally{await app.close();rmSync(dir,{recursive:true,force:true})}});
+test('notes, bookmarks and settings persist',async()=>{const app=await setup();try{await request(app.base,'/api/notes/slices','PUT',{text:'Общая память'});await request(app.base,'/api/bookmarks/slices','POST',{});await request(app.base,'/api/settings/theme','PUT',{value:'light'});const s=(await request(app.base,'/api/state')).data;assert.equal(s.notes[0].text,'Общая память');assert.equal(s.bookmarks[0].lesson,'slices');assert.equal(s.settings[0].value,'light');await request(app.base,'/api/bookmarks/slices','POST',{});assert.equal((await request(app.base,'/api/state')).data.bookmarks.length,0)}finally{await app.close()}});
+test('runner unavailable and cross-origin write rejected',async()=>{const app=await setup();try{assert.equal((await request(app.base,'/api/runner')).data.available,false);const r=await fetch(app.base+'/api/lessons/functions/complete',{method:'POST',headers:{origin:'https://evil.example','content-type':'application/json'},body:'{}'});assert.equal(r.status,403);assert.equal((await request(app.base,'/api/unknown')).status,404)}finally{await app.close()}});
+test('backup round-trip restores persisted data and malformed import leaves data intact',async()=>{const app=await setup();try{
+ await request(app.base,'/api/notes/slices','PUT',{text:'Сохранить'});await request(app.base,'/api/lessons/slices/complete','POST',{});
+ const snapshot=(await request(app.base,'/api/backup')).data;assert.equal(snapshot.format,'go-backend-academy');assert.equal(snapshot.data.notes[0].text,'Сохранить');
+ await request(app.base,'/api/notes/slices','PUT',{text:'Изменено'});
+ const invalid=structuredClone(snapshot);invalid.data.reviews[0].interval_index=99;
+ assert.equal((await request(app.base,'/api/backup/import','POST',invalid)).status,400);
+ assert.equal((await request(app.base,'/api/state')).data.notes[0].text,'Изменено');
+ assert.equal((await request(app.base,'/api/backup/import','POST',snapshot)).status,200);
+ const restored=(await request(app.base,'/api/state')).data;assert.equal(restored.notes[0].text,'Сохранить');assert.equal(restored.progress[0].lesson,'slices');assert.equal(restored.reviews.length,1);
+}finally{await app.close()}});
+test('backup rejects duplicate IDs, unknown lessons and future formats',async()=>{const app=await setup();try{
+ const snapshot=(await request(app.base,'/api/backup')).data;
+ for(const mutate of [s=>s.version=4,s=>s.data.bookmarks=[{lesson:'missing'}],s=>s.data.bookmarks=[{lesson:'slices'},{lesson:'slices'}]]){const invalid=structuredClone(snapshot);mutate(invalid);assert.equal((await request(app.base,'/api/backup/import','POST',invalid)).status,400)}
+}finally{await app.close()}});
+test('simultaneous draft updates with same version cannot overwrite each other',async()=>{const dir=mkdtempSync(join(tmpdir(),'academy-cas-'));const path=join(dir,'data.db');const a=await setup(path),b=await setup(path);try{
+ const results=await Promise.all([request(a.base,'/api/drafts/sum-positive','PUT',{code:'first',version:0}),request(b.base,'/api/drafts/sum-positive','PUT',{code:'second',version:0})]);
+ assert.deepEqual(results.map(r=>r.status).sort(),[200,409]);const saved=(await request(a.base,'/api/state')).data.drafts[0];assert.ok(['first','second'].includes(saved.code));assert.equal(saved.version,1);
+}finally{await a.close();await b.close();rmSync(dir,{recursive:true,force:true})}});
+test('runner API enforces local origin and proxy denial; stores only real attempts',async()=>{
+ let called=0;const runner={status:async()=>({available:true}),run:async()=>{called++;return {status:'Accepted',message:'ok',output:'passed',tests:[{name:'TestX',status:'pass'}]}}};
+ const app=await setup(':memory:',{runner});try{
+  const url=app.base+'/api/exercises/sum-positive/run';const send=(headers)=>fetch(url,{method:'POST',headers:{'content-type':'application/json',...headers},body:JSON.stringify({code:'package solution',mode:'full'})});
+  assert.equal((await send({})).status,403);assert.equal((await send({origin:app.base,'x-academy-development-proxy':'1'})).status,403);assert.equal(called,0);
+  const response=await send({origin:app.base});assert.equal(response.status,200);assert.equal((await response.json()).status,'Accepted');assert.equal(called,1);
+  const attempts=(await request(app.base,'/api/exercises/sum-positive/attempts')).data;assert.equal(attempts.length,1);assert.equal(attempts[0].status,'Accepted');
+  const detail=(await request(app.base,`/api/exercises/sum-positive/attempts/${attempts[0].id}`)).data;assert.equal(detail.code,'package solution');
+  assert.equal((await request(app.base,'/api/state')).data.solved.length,1);
+  const snapshot=(await request(app.base,'/api/backup')).data;assert.equal(snapshot.data.exercise_attempts.length,1);
+ }finally{await app.close()}
+});
+test('legacy version 1 backup imports with empty attempt history',async()=>{const app=await setup();try{
+ await request(app.base,'/api/notes/slices','PUT',{text:'legacy'});const backup=(await request(app.base,'/api/backup')).data;backup.version=1;delete backup.data.exercise_attempts;
+ await request(app.base,'/api/notes/slices','PUT',{text:'changed'});
+ assert.equal((await request(app.base,'/api/backup/import','POST',backup)).status,200);
+ assert.equal((await request(app.base,'/api/state')).data.notes[0].text,'legacy');
+}finally{await app.close()}});
+test('design diagrams use versioned updates and are included in backups',async()=>{const app=await setup();try{
+ const diagram={nodes:[{id:'a',type:'Client',label:'Client',description:'',x:20,y:30},{id:'b',type:'Go Service',label:'API',description:'',x:200,y:30}],edges:[{from:'a',to:'b'}]};
+ const created=await request(app.base,'/api/designs','POST',{title:'Test',diagram});assert.equal(created.status,201);const id=created.data.id;
+ const loaded=(await request(app.base,'/api/designs/'+id)).data;assert.deepEqual(loaded.diagram,diagram);
+ assert.equal((await request(app.base,'/api/designs/'+id,'PUT',{title:'Changed',diagram,version:1})).status,200);
+ assert.equal((await request(app.base,'/api/designs/'+id,'PUT',{title:'Stale',diagram,version:1})).status,409);
+ const backup=(await request(app.base,'/api/backup')).data;assert.equal(backup.version,3);assert.equal(backup.data.design_solutions.length,1);
+ assert.equal((await request(app.base,'/api/designs/'+id,'DELETE',{version:1})).status,409);
+ assert.equal((await request(app.base,'/api/designs/'+id,'DELETE',{version:2})).status,200);
+ assert.equal((await request(app.base,'/api/backup/import','POST',backup)).status,200);
+ assert.equal((await request(app.base,'/api/designs/'+id)).data.title,'Changed');
+ const invalid=structuredClone(backup);invalid.data.design_solutions[0].diagram='{"nodes":[],"edges":[{"from":"missing","to":"missing"}]}';
+ assert.equal((await request(app.base,'/api/backup/import','POST',invalid)).status,400);assert.equal((await request(app.base,'/api/designs/'+id)).status,200);
+}finally{await app.close()}});
+test('playground draft uses optimistic locking and is included in backup',async()=>{const app=await setup();try{
+ assert.equal((await request(app.base,'/api/playground/draft')).data.version,0);
+ assert.equal((await request(app.base,'/api/playground/draft','PUT',{code:'package main',version:0})).data.version,1);
+ assert.equal((await request(app.base,'/api/playground/draft','PUT',{code:'stale',version:0})).status,409);
+ const backup=(await request(app.base,'/api/backup')).data;assert.ok(backup.data.drafts.some(d=>d.exercise==='playground'));
+ assert.equal((await request(app.base,'/api/backup/import','POST',backup)).status,200);assert.equal((await request(app.base,'/api/playground/draft')).data.code,'package main');
+}finally{await app.close()}});
+test('SQL playground executes queries in a separate in-memory database',async()=>{const app=await setup();try{
+ const result=await request(app.base,'/api/sql/run','POST',{query:"SELECT u.name, o.total FROM users u JOIN orders o ON o.user_id=u.id WHERE o.status='paid' ORDER BY o.total DESC"});assert.equal(result.status,200);assert.equal(result.data.rows.length,3);assert.deepEqual(result.data.columns,['name','total']);
+ assert.equal((await request(app.base,'/api/sql/run','POST',{query:'SELECT * FROM notes'})).status,400);
+ assert.equal((await request(app.base,'/api/sql/run','POST',{query:'ATTACH DATABASE "/tmp/test" AS x'})).status,400);
+ assert.equal((await request(app.base,'/api/sql/run','POST',{query:'SELECT 1; SELECT 2'})).status,400);
+}finally{await app.close()}});
+test('local service refuses non-loopback Host names',async()=>{const app=await setup();try{
+ const normal=await fetch(app.base+'/api/health');assert.equal((await normal.json()).name,'go-backend-academy');
+ const bad=await new Promise((resolve,reject)=>{const req=httpRequest(app.base+'/api/state',{headers:{host:'attacker.example'}},res=>{res.resume();resolve(res.statusCode)});req.on('error',reject);req.end()});assert.equal(bad,403);
+ const invalidOrigin=await fetch(app.base+'/api/lessons/functions/complete',{method:'POST',headers:{'content-type':'application/json',origin:'not-a-url'},body:'{}'});assert.equal(invalidOrigin.status,403);
+}finally{await app.close()}});
