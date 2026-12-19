@@ -1,4 +1,5 @@
 import {readFileSync} from 'node:fs';
+import {validateExams} from '../server/exams.js';
 import {fileURLToPath} from 'node:url';
 
 export function validateCatalog(c) {
@@ -27,6 +28,7 @@ export function validateCatalog(c) {
 }
 if(process.argv[1]===fileURLToPath(import.meta.url)){
   const catalog=JSON.parse(readFileSync(new URL('../content/catalog.json',import.meta.url),'utf8'));
-  const errors=validateCatalog(catalog);
-  if(errors.length){console.error(errors.join('\n'));process.exitCode=1}else console.log(`Каталог: ${catalog.modules.length} модулей, ${catalog.lessons.length} вводных глав. Структурная проверка пройдена; педагогическая полнота и корректность кода не проверяются.`);
+  const exams=JSON.parse(readFileSync(new URL('../content/exams.json',import.meta.url),'utf8'));
+  const errors=[...validateCatalog(catalog),...validateExams(exams,catalog)];
+  if(errors.length){console.error(errors.join('\n'));process.exitCode=1}else console.log(`Каталог: ${catalog.modules.length} модулей, ${catalog.lessons.length} вводных глав, ${exams.exams.length} пробных проверок. Структурная проверка пройдена; педагогическая полнота и корректность кода не проверяются.`);
 }

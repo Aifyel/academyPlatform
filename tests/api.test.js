@@ -135,3 +135,14 @@ test('review rejects premature and stale responses, concurrent submissions advan
  assert.equal((await request(a.base,'/api/reviews/functions','POST',{...payload,remembered:false})).status,409);
  assert.equal((await request(a.base,'/api/reviews/missing','POST',payload)).status,404);
 }finally{await a.close();await b.close();rmSync(dir,{recursive:true,force:true})}});
+test('trial exams hide answer keys in API, validate submissions and do not affect stored progress',async()=>{const app=await setup();try{
+ const list=await request(app.base,'/api/exams');assert.equal(list.status,200);assert.ok(list.data.length);const entry=list.data[0];assert.equal(entry.questions,undefined);
+ const q=await request(app.base,'/api/exams/'+entry.id);assert.equal(q.status,200);assert.equal(q.data.questions.length,entry.questionCount);assert.ok(q.data.questions.every(x=>x.answer===undefined&&x.explanation===undefined));
+ assert.equal((await request(app.base,'/api/exams/unknown')).status,404);
+ const answers=q.data.questions.map(x=>({id:x.id,answer:0}));const snapshot=(await request(app.base,'/api/backup')).data.data;
+ assert.equal((await request(app.base,`/api/exams/${entry.id}/submit`,'POST',{revision:entry.revision+1,answers})).status,409);
+ assert.equal((await request(app.base,`/api/exams/${entry.id}/submit`,'POST',{revision:entry.revision,answers:answers.slice(1)})).status,400);
+ assert.equal((await request(app.base,`/api/exams/${entry.id}/submit`,'POST',{revision:entry.revision,answers:answers.map(x=>({...x,answer:99}))})).status,400);
+ const result=await request(app.base,`/api/exams/${entry.id}/submit`,'POST',{revision:entry.revision,answers});assert.equal(result.status,200);assert.equal(result.data.total,answers.length);assert.equal(result.data.correct,result.data.results.filter(r=>r.correct).length);assert.ok(result.data.results.every(r=>r.explanation));
+ assert.deepEqual((await request(app.base,'/api/backup')).data.data,snapshot);
+}finally{await app.close()}});

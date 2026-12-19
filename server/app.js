@@ -8,11 +8,14 @@ import { createDockerRunner } from './runner.js';
 import { createSafetyBackup } from './local-backup.js';
 import { validDate,validatePlan } from './daily-plans.js';
 import { validDiagnosticSnapshot } from './diagnostic.js';
+import { validateExams,publicExam,gradeExam } from './exams.js';
 import { validateDesign } from './designs.js';
 import { runSQL } from './sql.js';
 import { randomUUID } from 'node:crypto';
 
 const catalog = JSON.parse(readFileSync(new URL('../content/catalog.json', import.meta.url), 'utf8'));
+const examBank = JSON.parse(readFileSync(new URL('../content/exams.json',import.meta.url),'utf8'));
+const examErrors=validateExams(examBank,catalog);if(examErrors.length)throw new Error('Некорректный банк экзаменов: '+examErrors.join('; '));
 const json = (res, code, data) => { res.writeHead(code, {'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}); res.end(JSON.stringify(data)); };
 export function createApp(dbPath = ':memory:', options = {}) {
   const runner = options.runner || createDockerRunner({enabled:process.env.ACADEMY_DISABLE_DOCKER_RUNNER!=='1'});
@@ -45,6 +48,13 @@ export function createApp(dbPath = ':memory:', options = {}) {
       }
       if (req.method==='GET' && path==='/api/catalog') {
         return json(res,200,{...catalog,lessons:catalog.lessons.map(l=>({...l,question:{prompt:l.question.prompt,options:l.question.options},exercise:l.exercise && {...l.exercise,solution:undefined}}))});
+      }
+      if(req.method==='GET' && path==='/api/exams')return json(res,200,examBank.exams.map(({id,revision,title,description,passPercent,questions})=>({id,revision,title,description,passPercent,questionCount:questions.length})));
+      const examMatch=path.match(/^\/api\/exams\/([a-z0-9-]+)(\/submit)?$/);
+      if(examMatch) {
+        const exam=examBank.exams.find(e=>e.id===examMatch[1]);if(!exam)return json(res,404,{error:'Проверка не найдена'});
+        if(req.method==='GET'&&!examMatch[2])return json(res,200,publicExam(exam));
+        if(req.method==='POST'&&examMatch[2]){const graded=gradeExam(exam,body);return json(res,graded.status,graded.result||{error:graded.error});}
       }
       if(req.method==='GET' && path==='/api/diagnostic/attempts') {
         const rows=db.prepare('SELECT id,module,snapshot,created FROM diagnostic_attempts ORDER BY created DESC, rowid DESC LIMIT 100').all();
