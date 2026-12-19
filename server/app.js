@@ -1,6 +1,5 @@
 import { DatabaseSync } from 'node:sqlite';
 import { readFileSync, existsSync } from 'node:fs';
-import { join, resolve, extname } from 'node:path';
 import { createServer } from 'node:http';
 import { migrate } from './database.js';
 import { exportBackup, importBackup } from './backup.js';
@@ -11,6 +10,7 @@ import { validDiagnosticSnapshot } from './diagnostic.js';
 import { validateExams,publicExam,gradeExam } from './exams.js';
 import { validateDesign } from './designs.js';
 import { runSQL } from './sql.js';
+import { serveStatic, defaultStaticDir } from './static.js';
 import { randomUUID } from 'node:crypto';
 
 const catalog = JSON.parse(readFileSync(new URL('../content/catalog.json', import.meta.url), 'utf8'));
@@ -227,11 +227,7 @@ export function createApp(dbPath = ':memory:', options = {}) {
       }
 
       if(path.startsWith('/api/'))return json(res,404,{error:'Маршрут не найден'});
-      if(req.method!=='GET')return json(res,405,{error:'Метод не поддерживается'});
-      const dist=resolve('dist'); let file=resolve(dist,'.'+decodeURIComponent(path)); if(!file.startsWith(dist+'/') && file!==dist)return json(res,403,{error:'Доступ запрещён'});
-      if(!existsSync(file) || file===dist) file=join(dist,'index.html');
-      if(!existsSync(file))return json(res,404,{error:'Интерфейс не собран. Выполните npm run build.'});
-      const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml'};res.writeHead(200,{'Content-Type':types[extname(file)] || 'application/octet-stream','X-Content-Type-Options':'nosniff'});res.end(readFileSync(file));
+      return serveStatic(req,res,path,options.staticDir||defaultStaticDir);
     } catch(e) { console.error(e); if(!res.headersSent)json(res,500,{error:'Внутренняя ошибка сервера'}); else res.end(); }
   });
   return {server,db};
