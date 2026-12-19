@@ -11,3 +11,4 @@
 .diagnostic{max-width:850px}.diagnostic-intro,.diagnostic-question{background:var(--card, #151c2a);border:1px solid var(--line);border-radius:12px;padding:20px;margin:16px 0}.diagnostic-module{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.diagnostic-module select{max-width:100%;padding:9px}.diagnostic-question legend{font-weight:700;padding:0 6px}.diagnostic-option{display:flex;align-items:flex-start;gap:8px;margin:12px 0;cursor:pointer}.diagnostic-option input{margin-top:4px}
 
 .sidebar{overflow-y:auto}.diagnostic-module select{background:var(--input);color:var(--text);border:1px solid var(--line);border-radius:6px}
+.diagnostic-history{margin-top:28px}.diagnostic-history summary{cursor:pointer;font-weight:700}

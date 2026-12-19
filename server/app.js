@@ -7,6 +7,7 @@ import { exportBackup, importBackup } from './backup.js';
 import { createDockerRunner } from './runner.js';
 import { createSafetyBackup } from './local-backup.js';
 import { validDate,validatePlan } from './daily-plans.js';
+import { validDiagnosticSnapshot } from './diagnostic.js';
 import { validateDesign } from './designs.js';
 import { runSQL } from './sql.js';
 import { randomUUID } from 'node:crypto';
@@ -19,7 +20,7 @@ export function createApp(dbPath = ':memory:', options = {}) {
   const db = new DatabaseSync(dbPath);
   try {
     const version=db.prepare('PRAGMA user_version').get().user_version;
-    if(existed && version>=0 && version<4) createSafetyBackup(db,dbPath,'migration');
+    if(existed && version>=0 && version<5) createSafetyBackup(db,dbPath,'migration');
     migrate(db);
   } catch (error) { db.close(); throw error; }
   const lesson = id => catalog.lessons.find(x => x.id === id);
@@ -45,13 +46,27 @@ export function createApp(dbPath = ':memory:', options = {}) {
       if (req.method==='GET' && path==='/api/catalog') {
         return json(res,200,{...catalog,lessons:catalog.lessons.map(l=>({...l,question:{prompt:l.question.prompt,options:l.question.options},exercise:l.exercise && {...l.exercise,solution:undefined}}))});
       }
+      if(req.method==='GET' && path==='/api/diagnostic/attempts') {
+        const rows=db.prepare('SELECT id,module,snapshot,created FROM diagnostic_attempts ORDER BY created DESC, rowid DESC LIMIT 100').all();
+        return json(res,200,rows.map(row=>({...row,snapshot:JSON.parse(row.snapshot)})));
+      }
+      const diagnosticId=path.match(/^\/api\/diagnostic\/attempts\/([a-zA-Z0-9_-]{1,64})$/);
+      if(req.method==='DELETE' && diagnosticId) {
+        const result=db.prepare('DELETE FROM diagnostic_attempts WHERE id=?').run(diagnosticId[1]);
+        return result.changes?json(res,200,{ok:true}):json(res,404,{error:'Попытка не найдена'});
+      }
       if(req.method==='POST' && path==='/api/diagnostic') {
         const module=catalog.modules.find(m=>m.id===body?.module);
         if(!module)return json(res,400,{error:'Выберите модуль'});
         const questions=module.lessons.map(id=>lesson(id));
         if(!Array.isArray(body.answers)||body.answers.length!==questions.length || body.answers.some((a,i)=>!Number.isInteger(a)||a<0||a>=questions[i].question.options.length))return json(res,400,{error:'Ответьте на каждый вопрос модуля'});
-        const results=questions.map((l,i)=>({lesson:l.id,correct:body.answers[i]===l.question.answer,explanation:l.question.explanation}));
-        return json(res,200,{module:module.id,total:results.length,correct:results.filter(r=>r.correct).length,results});
+        const snapshot={moduleTitle:module.title,results:questions.map((l,i)=>({lesson:l.id,title:l.title,correct:body.answers[i]===l.question.answer,explanation:l.question.explanation}))};
+        if(!validDiagnosticSnapshot(snapshot))return json(res,500,{error:'Вопросы модуля имеют неподдерживаемый формат'});
+        const id=randomUUID(),created=now();
+        // Cap storage to keep backups importable; never silently delete earlier attempts.
+        const saved=db.prepare('INSERT INTO diagnostic_attempts(id,module,snapshot,created) SELECT ?,?,?,? WHERE (SELECT count(*) FROM diagnostic_attempts)<10000').run(id,module.id,JSON.stringify(snapshot),created);
+        if(!saved.changes)return json(res,409,{error:'Достигнут предел истории самопроверок. Удалите ненужные попытки.'});
+        return json(res,200,{id,module:module.id,created,...snapshot,total:snapshot.results.length,correct:snapshot.results.filter(r=>r.correct).length});
       }
       if (req.method==='GET' && path==='/api/state') return json(res,200,{
         progress:db.prepare('SELECT * FROM progress').all(),drafts:db.prepare('SELECT * FROM drafts').all(),notes:db.prepare('SELECT * FROM notes').all(),bookmarks:db.prepare('SELECT * FROM bookmarks').all(),reviews:db.prepare('SELECT * FROM reviews').all(),settings:db.prepare('SELECT * FROM settings').all(),solved:db.prepare("SELECT DISTINCT exercise FROM exercise_attempts WHERE mode='full' AND status='Accepted'").all()

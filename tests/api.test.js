@@ -25,7 +25,7 @@ test('backup round-trip restores persisted data and malformed import leaves data
 }finally{await app.close()}});
 test('backup rejects duplicate IDs, unknown lessons and future formats',async()=>{const app=await setup();try{
  const snapshot=(await request(app.base,'/api/backup')).data;
- for(const mutate of [s=>s.version=5,s=>s.data.bookmarks=[{lesson:'missing'}],s=>s.data.bookmarks=[{lesson:'slices'},{lesson:'slices'}]]){const invalid=structuredClone(snapshot);mutate(invalid);assert.equal((await request(app.base,'/api/backup/import','POST',invalid)).status,400)}
+ for(const mutate of [s=>s.version=6,s=>s.data.bookmarks=[{lesson:'missing'}],s=>s.data.bookmarks=[{lesson:'slices'},{lesson:'slices'}]]){const invalid=structuredClone(snapshot);mutate(invalid);assert.equal((await request(app.base,'/api/backup/import','POST',invalid)).status,400)}
 }finally{await app.close()}});
 test('simultaneous draft updates with same version cannot overwrite each other',async()=>{const dir=mkdtempSync(join(tmpdir(),'academy-cas-'));const path=join(dir,'data.db');const a=await setup(path),b=await setup(path);try{
  const results=await Promise.all([request(a.base,'/api/drafts/sum-positive','PUT',{code:'first',version:0}),request(b.base,'/api/drafts/sum-positive','PUT',{code:'second',version:0})]);
@@ -55,7 +55,7 @@ test('design diagrams use versioned updates and are included in backups',async()
  const loaded=(await request(app.base,'/api/designs/'+id)).data;assert.deepEqual(loaded.diagram,diagram);
  assert.equal((await request(app.base,'/api/designs/'+id,'PUT',{title:'Changed',diagram,version:1})).status,200);
  assert.equal((await request(app.base,'/api/designs/'+id,'PUT',{title:'Stale',diagram,version:1})).status,409);
- const backup=(await request(app.base,'/api/backup')).data;assert.equal(backup.version,4);assert.equal(backup.data.design_solutions.length,1);
+ const backup=(await request(app.base,'/api/backup')).data;assert.equal(backup.version,5);assert.equal(backup.data.design_solutions.length,1);
  assert.equal((await request(app.base,'/api/designs/'+id,'DELETE',{version:1})).status,409);
  assert.equal((await request(app.base,'/api/designs/'+id,'DELETE',{version:2})).status,200);
  assert.equal((await request(app.base,'/api/backup/import','POST',backup)).status,200);
@@ -103,11 +103,22 @@ test('daily plan validates, persists with version conflicts and survives backup'
  loaded=(await request(app.base,path)).data;assert.deepEqual(loaded.items,items);assert.equal(loaded.version,1);
 }finally{await app.close();rmSync(dir,{recursive:true,force:true})}});
 test('v3 backup imports without daily plans',async()=>{const app=await setup();try{const snapshot=(await request(app.base,'/api/backup')).data;snapshot.version=3;delete snapshot.data.daily_plans;assert.equal((await request(app.base,'/api/backup/import','POST',snapshot)).status,200)}finally{await app.close()}});
-test('module diagnostic validates complete answers, explains results without changing progress',async()=>{const app=await setup();try{
+test('module diagnostic validates complete answers, saves results without changing progress',async()=>{const app=await setup();try{
  const catalog=(await request(app.base,'/api/catalog')).data;const module=catalog.modules[0];const questions=module.lessons.map(id=>catalog.lessons.find(l=>l.id===id));
  for(const body of [{module:'unknown',answers:[]},{module:module.id,answers:[]},{module:module.id,answers:questions.map(()=>99)},{module:module.id,answers:questions.map(()=>null)}])assert.equal((await request(app.base,'/api/diagnostic','POST',body)).status,400);
  const before=(await request(app.base,'/api/backup')).data.data;
  const result=await request(app.base,'/api/diagnostic','POST',{module:module.id,answers:questions.map(()=>0)});
  assert.equal(result.status,200);assert.equal(result.data.results[0].correct,true);assert.equal(result.data.total,questions.length);assert.equal(result.data.correct,result.data.results.filter(r=>r.correct).length);assert.deepEqual(result.data.results.map(r=>r.lesson),module.lessons);assert.ok(result.data.results.every(r=>typeof r.explanation==='string'));
- assert.deepEqual((await request(app.base,'/api/backup')).data.data,before);
+ const after=(await request(app.base,'/api/backup')).data.data;assert.equal(after.diagnostic_attempts.length,1);delete after.diagnostic_attempts;delete before.diagnostic_attempts;assert.deepEqual(after,before);
 }finally{await app.close()}});
+test('self-check history survives restart, deletion and backup restores, old backups import',async()=>{const dir=mkdtempSync(join(tmpdir(),'academy-diagnostic-'));const file=join(dir,'academy.db');let app=await setup(file);try{
+ const c=(await request(app.base,'/api/catalog')).data;const m=c.modules[0];const answer=m.lessons.map(()=>0);
+ const submitted=await request(app.base,'/api/diagnostic','POST',{module:m.id,answers:answer});assert.equal(submitted.status,200);
+ const snapshot=(await request(app.base,'/api/backup')).data;assert.equal(snapshot.version,5);assert.equal(snapshot.data.diagnostic_attempts.length,1);
+ const invalid=structuredClone(snapshot);invalid.data.diagnostic_attempts[0].snapshot=JSON.stringify({moduleTitle:'x',results:[{lesson:'functions',title:'x',correct:'yes',explanation:'x'}]});
+ assert.equal((await request(app.base,'/api/backup/import','POST',invalid)).status,400);
+ await app.close();app=await setup(file);let rows=(await request(app.base,'/api/diagnostic/attempts')).data;assert.equal(rows.length,1);assert.equal(rows[0].id,submitted.data.id);assert.equal(rows[0].snapshot.results[0].correct,true);
+ assert.equal((await request(app.base,'/api/diagnostic/attempts/'+rows[0].id,'DELETE',{})).status,200);assert.equal((await request(app.base,'/api/diagnostic/attempts/'+rows[0].id,'DELETE',{})).status,404);
+ assert.equal((await request(app.base,'/api/backup/import','POST',snapshot)).status,200);assert.equal((await request(app.base,'/api/diagnostic/attempts')).data.length,1);
+ const old=structuredClone(snapshot);old.version=4;delete old.data.diagnostic_attempts;assert.equal((await request(app.base,'/api/backup/import','POST',old)).status,200);assert.equal((await request(app.base,'/api/diagnostic/attempts')).data.length,0);
+}finally{await app.close();rmSync(dir,{recursive:true,force:true})}});
