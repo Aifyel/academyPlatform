@@ -7,7 +7,7 @@ import { createDockerRunner } from './runner.js';
 import { createSafetyBackup } from './local-backup.js';
 import { validDate,validatePlan } from './daily-plans.js';
 import { validDiagnosticSnapshot } from './diagnostic.js';
-import { validateExams,publicExam,gradeExam } from './exams.js';
+import { validateExams,publicExam,gradeExam,examSessionView } from './exams.js';
 import { validateDesign } from './designs.js';
 import { runSQL } from './sql.js';
 import { serveStatic, defaultStaticDir } from './static.js';
@@ -23,7 +23,7 @@ export function createApp(dbPath = ':memory:', options = {}) {
   const db = new DatabaseSync(dbPath);
   try {
     const version=db.prepare('PRAGMA user_version').get().user_version;
-    if(existed && version>=0 && version<5) createSafetyBackup(db,dbPath,'migration');
+    if(existed && version>=0 && version<6) createSafetyBackup(db,dbPath,'migration');
     migrate(db);
   } catch (error) { db.close(); throw error; }
   const lesson = id => catalog.lessons.find(x => x.id === id);
@@ -48,6 +48,38 @@ export function createApp(dbPath = ':memory:', options = {}) {
       }
       if (req.method==='GET' && path==='/api/catalog') {
         return json(res,200,{...catalog,lessons:catalog.lessons.map(l=>({...l,question:{prompt:l.question.prompt,options:l.question.options},exercise:l.exercise && {...l.exercise,solution:undefined}}))});
+      }
+      if(req.method==='GET' && path==='/api/exam-sessions') {
+        const rows=db.prepare('SELECT * FROM exam_sessions ORDER BY updated DESC,rowid DESC LIMIT 100').all();
+        return json(res,200,rows.map(row=>{const x=examSessionView(row);return {id:x.id,status:x.status,version:x.version,created:x.created,updated:x.updated,title:x.exam.title,examId:x.exam.id,correct:x.result?.correct,total:x.exam.questions.length}}));
+      }
+      if(req.method==='POST' && path==='/api/exam-sessions') {
+        const exam=examBank.exams.find(e=>e.id===body?.examId);if(!exam)return json(res,404,{error:'Экзамен не найден'});
+        const id=randomUUID(),created=now(),answers=Array(exam.questions.length).fill(null);
+        const inserted=db.prepare("INSERT INTO exam_sessions SELECT ?,?,?,'active',1,?,? WHERE (SELECT count(*) FROM exam_sessions)<10000").run(id,JSON.stringify(exam),JSON.stringify(answers),created,created);
+        if(!inserted.changes)return json(res,409,{error:'Достигнут предел истории. Удалите ненужные попытки.'});
+        return json(res,201,examSessionView(db.prepare('SELECT * FROM exam_sessions WHERE id=?').get(id)));
+      }
+      const sessionMatch=path.match(/^\/api\/exam-sessions\/([a-zA-Z0-9_-]{1,64})$/);
+      if(sessionMatch){
+        const row=db.prepare('SELECT * FROM exam_sessions WHERE id=?').get(sessionMatch[1]);if(!row)return json(res,404,{error:'Попытка не найдена'});
+        if(req.method==='GET')return json(res,200,examSessionView(row));
+        if(req.method==='PUT'||req.method==='DELETE'){
+          if(!Number.isSafeInteger(body?.version)||body.version<1)return json(res,400,{error:'Некорректная версия попытки'});
+          if(body.version!==row.version)return json(res,409,{error:'Попытка изменена в другом окне. Обновите её перед продолжением.'});
+          if(req.method==='DELETE'){
+            const deleted=db.prepare('DELETE FROM exam_sessions WHERE id=? AND version=?').run(row.id,row.version);
+            return deleted.changes?json(res,200,{ok:true}):json(res,409,{error:'Попытка изменена в другом окне.'});
+          }
+          if(row.status!=='active')return json(res,409,{error:'Попытка уже завершена.'});
+          const exam=JSON.parse(row.snapshot),answers=body.answers;
+          if(!Array.isArray(answers)||answers.length!==exam.questions.length||answers.some((a,i)=>a!==null&&(!Number.isInteger(a)||a<0||a>=exam.questions[i].options.length))||typeof body.finish!=='boolean')return json(res,400,{error:'Некорректные ответы'});
+          if(body.finish&&answers.some(a=>a===null))return json(res,400,{error:'Перед завершением ответьте на все вопросы.'});
+          const updated=now(),status=body.finish?'completed':'active';
+          const change=db.prepare("UPDATE exam_sessions SET answers=?,status=?,version=version+1,updated=? WHERE id=? AND version=? AND status='active'").run(JSON.stringify(answers),status,updated,row.id,row.version);
+          if(!change.changes)return json(res,409,{error:'Попытка изменена в другом окне.'});
+          return json(res,200,examSessionView(db.prepare('SELECT * FROM exam_sessions WHERE id=?').get(row.id)));
+        }
       }
       if(req.method==='GET' && path==='/api/exams')return json(res,200,examBank.exams.map(({id,revision,title,description,passPercent,questions})=>({id,revision,title,description,passPercent,questionCount:questions.length})));
       const examMatch=path.match(/^\/api\/exams\/([a-z0-9-]+)(\/submit)?$/);

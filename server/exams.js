@@ -8,7 +8,7 @@ export function validateExams(bank,catalog){
   if(!Number.isSafeInteger(exam.revision)||exam.revision<1||!text(exam.title)||!text(exam.description)||!Number.isInteger(exam.passPercent)||exam.passPercent<1||exam.passPercent>100||!Array.isArray(exam.questions)||exam.questions.length<1||exam.questions.length>100){errors.push(`${exam.id}: некорректные параметры`);continue}
   const ids=new Set();for(const q of exam.questions){
    const duplicate=!!q&&ids.has(q.id);if(q&&id(q.id))ids.add(q.id);
-   if(!q||!id(q.id)||duplicate||!lessonIds.has(q.lesson)||!text(q.prompt)||!Array.isArray(q.options)||q.options.length<2||q.options.length>10||q.options.some(x=>!text(x))||new Set(q.options).size!==q.options.length||!Number.isInteger(q.answer)||q.answer<0||q.answer>=q.options.length||!text(q.explanation)){errors.push(`${exam.id}: некорректный вопрос`);continue}
+   if(!q||!id(q.id)||duplicate||!id(q.lesson)||!lessonIds.has(q.lesson)||!text(q.prompt)||!Array.isArray(q.options)||q.options.length<2||q.options.length>10||q.options.some(x=>!text(x))||new Set(q.options).size!==q.options.length||!Number.isInteger(q.answer)||q.answer<0||q.answer>=q.options.length||!text(q.explanation)){errors.push(`${exam.id}: некорректный вопрос`);continue}
   }
  }
  return errors;
@@ -20,4 +20,21 @@ export function gradeExam(exam,body){
  const results=exam.questions.map((q,i)=>({id:q.id,lesson:q.lesson,correct:q.answer===body.answers[i].answer,explanation:q.explanation}));
  const correct=results.filter(r=>r.correct).length,total=results.length;
  return {status:200,result:{correct,total,passPercent:exam.passPercent,passed:correct*100>=exam.passPercent*total,results}};
+}
+
+// Validate self-contained historical sessions; they remain usable if the course changes.
+export function validateExamSession(row){
+ const stamp=v=>typeof v==='string'&&v.length<=40&&Number.isFinite(Date.parse(v));
+ if(!row||typeof row.id!=='string'||!/^[a-zA-Z0-9_-]{1,64}$/.test(row.id)||!['active','completed'].includes(row.status)||!Number.isSafeInteger(row.version)||row.version<1||!stamp(row.created)||!stamp(row.updated)||typeof row.snapshot!=='string'||row.snapshot.length>200000||typeof row.answers!=='string'||row.answers.length>20000)return false;
+ let exam,answers;try{exam=JSON.parse(row.snapshot);answers=JSON.parse(row.answers)}catch{return false}
+ if(!exam||!Array.isArray(exam.questions))return false;
+ const lessons=exam.questions.map(q=>({id:q?.lesson}));
+ if(validateExams({version:1,exams:[exam]},{lessons}).length)return false;
+ if(!Array.isArray(answers)||answers.length!==exam.questions.length||answers.some((a,i)=>a!==null&&(!Number.isInteger(a)||a<0||a>=exam.questions[i].options.length)))return false;
+ return row.status!=='completed'||answers.every(a=>a!==null);
+}
+export function examSessionView(row){
+ const exam=JSON.parse(row.snapshot),answers=JSON.parse(row.answers);
+ const result=row.status==='completed'?gradeExam(exam,{revision:exam.revision,answers:exam.questions.map((q,i)=>({id:q.id,answer:answers[i]}))}).result:null;
+ return {id:row.id,status:row.status,version:row.version,created:row.created,updated:row.updated,exam:publicExam(exam),answers,result};
 }

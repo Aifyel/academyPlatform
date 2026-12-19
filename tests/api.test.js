@@ -25,7 +25,7 @@ test('backup round-trip restores persisted data and malformed import leaves data
 }finally{await app.close()}});
 test('backup rejects duplicate IDs, unknown lessons and future formats',async()=>{const app=await setup();try{
  const snapshot=(await request(app.base,'/api/backup')).data;
- for(const mutate of [s=>s.version=6,s=>s.data.bookmarks=[{lesson:'missing'}],s=>s.data.bookmarks=[{lesson:'slices'},{lesson:'slices'}]]){const invalid=structuredClone(snapshot);mutate(invalid);assert.equal((await request(app.base,'/api/backup/import','POST',invalid)).status,400)}
+ for(const mutate of [s=>s.version=7,s=>s.data.bookmarks=[{lesson:'missing'}],s=>s.data.bookmarks=[{lesson:'slices'},{lesson:'slices'}]]){const invalid=structuredClone(snapshot);mutate(invalid);assert.equal((await request(app.base,'/api/backup/import','POST',invalid)).status,400)}
 }finally{await app.close()}});
 test('simultaneous draft updates with same version cannot overwrite each other',async()=>{const dir=mkdtempSync(join(tmpdir(),'academy-cas-'));const path=join(dir,'data.db');const a=await setup(path),b=await setup(path);try{
  const results=await Promise.all([request(a.base,'/api/drafts/sum-positive','PUT',{code:'first',version:0}),request(b.base,'/api/drafts/sum-positive','PUT',{code:'second',version:0})]);
@@ -55,7 +55,7 @@ test('design diagrams use versioned updates and are included in backups',async()
  const loaded=(await request(app.base,'/api/designs/'+id)).data;assert.deepEqual(loaded.diagram,diagram);
  assert.equal((await request(app.base,'/api/designs/'+id,'PUT',{title:'Changed',diagram,version:1})).status,200);
  assert.equal((await request(app.base,'/api/designs/'+id,'PUT',{title:'Stale',diagram,version:1})).status,409);
- const backup=(await request(app.base,'/api/backup')).data;assert.equal(backup.version,5);assert.equal(backup.data.design_solutions.length,1);
+ const backup=(await request(app.base,'/api/backup')).data;assert.equal(backup.version,6);assert.equal(backup.data.design_solutions.length,1);
  assert.equal((await request(app.base,'/api/designs/'+id,'DELETE',{version:1})).status,409);
  assert.equal((await request(app.base,'/api/designs/'+id,'DELETE',{version:2})).status,200);
  assert.equal((await request(app.base,'/api/backup/import','POST',backup)).status,200);
@@ -114,7 +114,7 @@ test('module diagnostic validates complete answers, saves results without changi
 test('self-check history survives restart, deletion and backup restores, old backups import',async()=>{const dir=mkdtempSync(join(tmpdir(),'academy-diagnostic-'));const file=join(dir,'academy.db');let app=await setup(file);try{
  const c=(await request(app.base,'/api/catalog')).data;const m=c.modules[0];const answer=m.lessons.map(()=>0);
  const submitted=await request(app.base,'/api/diagnostic','POST',{module:m.id,answers:answer});assert.equal(submitted.status,200);
- const snapshot=(await request(app.base,'/api/backup')).data;assert.equal(snapshot.version,5);assert.equal(snapshot.data.diagnostic_attempts.length,1);
+ const snapshot=(await request(app.base,'/api/backup')).data;assert.equal(snapshot.version,6);assert.equal(snapshot.data.diagnostic_attempts.length,1);
  const invalid=structuredClone(snapshot);invalid.data.diagnostic_attempts[0].snapshot=JSON.stringify({moduleTitle:'x',results:[{lesson:'functions',title:'x',correct:'yes',explanation:'x'}]});
  assert.equal((await request(app.base,'/api/backup/import','POST',invalid)).status,400);
  await app.close();app=await setup(file);let rows=(await request(app.base,'/api/diagnostic/attempts')).data;assert.equal(rows.length,1);assert.equal(rows[0].id,submitted.data.id);assert.equal(rows[0].snapshot.results[0].correct,true);
@@ -145,4 +145,24 @@ test('trial exams hide answer keys in API, validate submissions and do not affec
  assert.equal((await request(app.base,`/api/exams/${entry.id}/submit`,'POST',{revision:entry.revision,answers:answers.map(x=>({...x,answer:99}))})).status,400);
  const result=await request(app.base,`/api/exams/${entry.id}/submit`,'POST',{revision:entry.revision,answers});assert.equal(result.status,200);assert.equal(result.data.total,answers.length);assert.equal(result.data.correct,result.data.results.filter(r=>r.correct).length);assert.ok(result.data.results.every(r=>r.explanation));
  assert.deepEqual((await request(app.base,'/api/backup')).data.data,snapshot);
+}finally{await app.close()}});
+test('exam sessions persist, protect concurrent edits, finish once and restore from backups',async()=>{const dir=mkdtempSync(join(tmpdir(),'academy-exam-'));const file=join(dir,'data.db');let a=await setup(file);let b;try{
+ const exam=(await request(a.base,'/api/exams')).data[0];let res=await request(a.base,'/api/exam-sessions','POST',{examId:exam.id});assert.equal(res.status,201);let session=res.data,id=session.id;assert.equal(session.status,'active');assert.equal(session.version,1);assert.ok(session.answers.every(x=>x===null));assert.ok(session.exam.questions.every(q=>q.answer===undefined&&q.explanation===undefined));
+ const answers=session.answers.map((_,i)=>i===0?0:null);res=await request(a.base,'/api/exam-sessions/'+id,'PUT',{version:1,answers,finish:false});assert.equal(res.status,200);assert.equal(res.data.version,2);
+ assert.equal((await request(a.base,'/api/exam-sessions/'+id,'PUT',{version:2,answers,finish:true})).status,400);
+ assert.equal((await request(a.base,'/api/exam-sessions/'+id,'PUT',{version:1,answers,finish:false})).status,409);
+ await a.close();a=await setup(file);session=(await request(a.base,'/api/exam-sessions/'+id)).data;assert.deepEqual(session.answers,answers);assert.equal(session.version,2);
+ b=await setup(file);const full=answers.map(x=>x===null?0:x);const concurrent=await Promise.all([request(a.base,'/api/exam-sessions/'+id,'PUT',{version:2,answers:full,finish:true}),request(b.base,'/api/exam-sessions/'+id,'PUT',{version:2,answers:full,finish:true})]);assert.deepEqual(concurrent.map(r=>r.status).sort(),[200,409]);
+ session=(await request(a.base,'/api/exam-sessions/'+id)).data;assert.equal(session.status,'completed');assert.equal(session.version,3);assert.equal(session.result.total,full.length);assert.equal((await request(a.base,'/api/exam-sessions/'+id,'PUT',{version:3,answers:full,finish:false})).status,409);
+ const backup=(await request(a.base,'/api/backup')).data;assert.equal(backup.version,6);assert.equal(backup.data.exam_sessions.length,1);
+ const invalid=structuredClone(backup);invalid.data.exam_sessions[0].answers='[100]';assert.equal((await request(a.base,'/api/backup/import','POST',invalid)).status,400);assert.equal((await request(a.base,'/api/exam-sessions/'+id)).status,200);
+ assert.equal((await request(a.base,'/api/exam-sessions/'+id,'DELETE',{version:2})).status,409);assert.equal((await request(a.base,'/api/exam-sessions/'+id,'DELETE',{version:3})).status,200);
+ assert.equal((await request(a.base,'/api/backup/import','POST',backup)).status,200);assert.equal((await request(a.base,'/api/exam-sessions/'+id)).data.result.correct,session.result.correct);
+ const old=structuredClone(backup);old.version=5;delete old.data.exam_sessions;assert.equal((await request(a.base,'/api/backup/import','POST',old)).status,200);assert.equal((await request(a.base,'/api/exam-sessions')).data.length,0);
+}finally{if(b)await b.close();await a.close();rmSync(dir,{recursive:true,force:true})}});
+test('unfinished exam session is restored with saved answers',async()=>{const app=await setup();try{
+ const exam=(await request(app.base,'/api/exams')).data[0];const start=(await request(app.base,'/api/exam-sessions','POST',{examId:exam.id})).data;
+ const answers=start.answers.map((_,i)=>i===0?1:null);assert.equal((await request(app.base,'/api/exam-sessions/'+start.id,'PUT',{version:1,answers,finish:false})).status,200);
+ const backup=(await request(app.base,'/api/backup')).data;assert.equal((await request(app.base,'/api/exam-sessions/'+start.id,'DELETE',{version:2})).status,200);
+ assert.equal((await request(app.base,'/api/backup/import','POST',backup)).status,200);const restored=(await request(app.base,'/api/exam-sessions/'+start.id)).data;assert.equal(restored.status,'active');assert.deepEqual(restored.answers,answers);
 }finally{await app.close()}});

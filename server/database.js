@@ -2,7 +2,7 @@
 export function migrate(db) {
   db.exec('PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON;');
   const version = db.prepare('PRAGMA user_version').get().user_version;
-  if (version > 5) throw new Error(`База версии ${version} новее поддерживаемой версии 5`);
+  if (version > 6) throw new Error(`База версии ${version} новее поддерживаемой версии 6`);
   if (version === 0) {
     db.exec(`BEGIN IMMEDIATE;
       CREATE TABLE IF NOT EXISTS progress (lesson TEXT PRIMARY KEY, completed INTEGER NOT NULL DEFAULT 0, quiz_passed INTEGER NOT NULL DEFAULT 0, updated TEXT NOT NULL);
@@ -49,4 +49,14 @@ export function migrate(db) {
       PRAGMA user_version=5;
       COMMIT;`);
   }
+  if (version < 6) {
+    db.exec(`BEGIN IMMEDIATE;
+      CREATE TABLE IF NOT EXISTS exam_sessions (
+        id TEXT PRIMARY KEY, snapshot TEXT NOT NULL, answers TEXT NOT NULL,
+        status TEXT NOT NULL, version INTEGER NOT NULL, created TEXT NOT NULL, updated TEXT NOT NULL
+      );
+      PRAGMA user_version=6;
+      COMMIT;`);
+  }
+
 }
