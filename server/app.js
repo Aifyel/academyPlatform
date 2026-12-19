@@ -154,9 +154,16 @@ export function createApp(dbPath = ':memory:', options = {}) {
         return json(res,200,{bookmarked:!found});
       }
       if(req.method==='POST' && (m=path.match(/^\/api\/reviews\/([\w-]+)$/))) {
-        const r=db.prepare('SELECT * FROM reviews WHERE lesson=?').get(m[1]); if(!r || typeof body.remembered!=='boolean')return json(res,400,{error:'Повторение не найдено'});
-        const intervals=[1,3,7,14,30,60,90]; const index=body.remembered?Math.min(r.interval_index+1,intervals.length-1):0; const due=new Date(Date.now()+intervals[index]*86400000).toISOString();
-        db.prepare('UPDATE reviews SET due=?, interval_index=? WHERE lesson=?').run(due,index,m[1]);return json(res,200,{due});
+        if(typeof body?.remembered!=='boolean'||typeof body.expectedDue!=='string'||body.expectedDue.length>40||!Number.isInteger(body.expectedInterval)||body.expectedInterval<0||body.expectedInterval>6)return json(res,400,{error:'Некорректные данные повторения'});
+        const r=db.prepare('SELECT * FROM reviews WHERE lesson=?').get(m[1]);
+        if(!r)return json(res,404,{error:'Повторение не найдено'});
+        if(r.due!==body.expectedDue||r.interval_index!==body.expectedInterval)return json(res,409,{error:'Повторение уже изменилось в другом окне. Проверьте расписание.'});
+        const current=Date.now(), dueTime=Date.parse(r.due);
+        if(!Number.isFinite(dueTime)||dueTime>current)return json(res,409,{error:'Время этого повторения ещё не наступило.'});
+        const intervals=[1,3,7,14,30,60,90];const index=body.remembered?Math.min(r.interval_index+1,intervals.length-1):0;const due=new Date(current+intervals[index]*86400000).toISOString();
+        const updated=db.prepare('UPDATE reviews SET due=?, interval_index=? WHERE lesson=? AND due=? AND interval_index=?').run(due,index,m[1],r.due,r.interval_index);
+        if(!updated.changes)return json(res,409,{error:'Повторение уже изменилось. Обновите список.'});
+        return json(res,200,{due,interval_index:index});
       }
       if(req.method==='PUT' && (m=path.match(/^\/api\/settings\/([\w-]+)$/))) {
         if(!['theme','dailyMinutes'].includes(m[1]) || typeof body.value!=='string' || body.value.length>50 || (m[1]==='theme'&&!['dark','light'].includes(body.value)) || (m[1]==='dailyMinutes'&&(!/^\d+$/.test(body.value)||Number(body.value)<5||Number(body.value)>240))) return json(res,400,{error:'Некорректная настройка'});
