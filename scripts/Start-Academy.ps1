@@ -6,14 +6,23 @@ function Test-Academy {
   try { $r = Invoke-RestMethod -Uri "$Url/api/health" -TimeoutSec 1; return $r.name -eq 'go-backend-academy' } catch { return $false }
 }
 if (Test-Academy) { Start-Process $Url; exit 0 }
-if (-not (Get-Command node.exe -ErrorAction SilentlyContinue)) { throw 'Node.js не найден. Запустите подготовку Setup-Academy.cmd.' }
+$Portable = Test-Path (Join-Path $Root 'portable.json')
+$BundledNode = Join-Path $Root 'runtime\node.exe'
+if (-not $Portable -and (Test-Path (Join-Path $Root 'runtime'))) { throw 'Не найден манифест переносимой версии. Восстановите файлы приложения.' }
+if ($Portable) {
+  if (-not (Test-Path -LiteralPath $BundledNode -PathType Leaf)) { throw 'Встроенный Node.js отсутствует. Восстановите файлы переносимой версии.' }
+  $node = $BundledNode
+} else {
+  $nodeCommand = Get-Command node.exe -ErrorAction SilentlyContinue
+  if (-not $nodeCommand) { throw 'Node.js не найден. Запустите подготовку Setup-Academy.cmd.' }
+  $node = $nodeCommand.Source
+}
 if (-not (Test-Path (Join-Path $Root 'dist\index.html')) -or -not (Test-Path (Join-Path $Root 'node_modules'))) { throw 'Приложение не собрано. Сначала запустите Setup-Academy.cmd.' }
 # Fail rather than open an unrelated service already listening on the port.
 $probe = New-Object System.Net.Sockets.TcpClient
 try { $probe.Connect('127.0.0.1', 3001); throw 'Порт 3001 занят другим приложением.' } catch [System.Net.Sockets.SocketException] { } finally { $probe.Dispose() }
 $Data = Join-Path $env:LOCALAPPDATA 'GoBackendAcademy'
 New-Item -ItemType Directory -Force -Path $Data | Out-Null
-$node = (Get-Command node.exe).Source
 $process = Start-Process -FilePath $node -ArgumentList 'server/index.js' -WorkingDirectory $Root -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $Data 'server.log') -RedirectStandardError (Join-Path $Data 'server-error.log')
 for ($i = 0; $i -lt 30; $i++) {
   Start-Sleep -Milliseconds 250

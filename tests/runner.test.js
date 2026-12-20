@@ -17,6 +17,7 @@ test('runner isolates configuration, stages open and hidden tests and cleans up'
   if(args[0]==='run'){
    const mount=args.find(s=>s.startsWith('type=bind,'));workdir=mount.match(/src=(.*),dst=\/work,readonly/)[1];
    assert.match(await readFile(workdir+'/solution.go','utf8'),/SumPositive/);
+   assert.match(await readFile(workdir+'/go.mod','utf8'),/\bgo 1\.26\b/);
    assert.match(await readFile(workdir+'/hidden_test.go','utf8'),/TestSumPositiveEdges/);
    assert.ok(args.includes('--network=none'));assert.ok(args.includes('--read-only'));assert.ok(args.includes('--cap-drop=ALL'));assert.ok(args.includes('--pids-limit=96'));assert.ok(args.includes('--memory=768m'));assert.ok(args.includes('--pull=never'));assert.ok(args.includes('GOPROXY=off'));assert.ok(!args.includes('--privileged'));
    return {code:0,output:pass};
@@ -28,13 +29,16 @@ test('runner isolates configuration, stages open and hidden tests and cleans up'
 });
 test('open mode omits hidden tests, and docker errors are not accepted',async()=>{let checked=false;const exec=async(cmd,args)=>{if(args[0]==='context')return {code:0,output:'unix:///var/run/docker.sock'};if(args[0]==='run'){const dir=args.find(x=>x.startsWith('type=bind,')).match(/src=(.*),dst=\/work,readonly/)[1];await assert.rejects(access(dir+'/hidden_test.go'));checked=true;return {code:125,output:'daemon error'}}return {code:0,output:''}};const r=createDockerRunner({enabled:true,runCommand:mockDocker(exec)});assert.equal((await r.run({exercise:'sum-positive',code:'x',mode:'open'})).status,'Runner Unavailable');assert.ok(checked)});
 test('Go output classification avoids false acceptance',()=>{
- assert.equal(parseGoTest({code:0,output:pass}).status,'Accepted');
+ assert.equal(parseGoTest({code:0,output:pass},['TestSumPositiveExample']).status,'Accepted');
  assert.equal(parseGoTest({code:0,output:''}).status,'Internal Error');
+ assert.equal(parseGoTest({code:0,output:pass},[]).status,'Internal Error');
  assert.equal(parseGoTest({code:0,output:pass},['MissingTest']).status,'Internal Error');
  assert.equal(parseGoTest({code:0,output:pass,truncated:true}).status,'Internal Error');
  assert.equal(parseGoTest({code:1,output:JSON.stringify({Action:'output',Output:'undefined: missing\n'})}).status,'Compilation Error');
  assert.equal(parseGoTest({code:1,output:[{Action:'output',Output:'bad result\n'},{Action:'fail',Test:'TestX'}].map(JSON.stringify).join('\n')}).status,'Wrong Answer');
  assert.equal(parseGoTest({code:1,output:'panic: failed'}).status,'Runtime Error');
+ assert.equal(parseGoTest({code:1,output:[{Action:'output',Output:'unexpected created task: wrong result\\n'},{Action:'fail',Test:'TestX'}].map(JSON.stringify).join('\n')}).status,'Wrong Answer');
+ assert.equal(parseGoTest({code:1,output:[{Action:'output',Output:'undefined: user message\\n'},{Action:'fail',Test:'TestX'}].map(JSON.stringify).join('\n')}).status,'Wrong Answer');
  assert.equal(parseGoTest({code:null,output:'',timedOut:true}).status,'Time Limit Exceeded');
 });
 test('unavailable daemon and unknown exercise fail closed',async()=>{const r=createDockerRunner({enabled:true,runCommand:async()=>({code:1,output:''})});assert.equal((await r.status()).available,false);assert.equal((await r.run({exercise:'other',code:'x',mode:'full'})).status,'Internal Error')});
@@ -71,3 +75,4 @@ test('rejects remote npipe and conflicting environment without contacting Docker
  process.env.DOCKER_HOST='unix:///var/run/docker.sock';process.env.DOCKER_CONTEXT='remote';assert.equal((await r.status()).available,false);assert.equal(calls,0);
  }finally{if(priorHost===undefined)delete process.env.DOCKER_HOST;else process.env.DOCKER_HOST=priorHost;if(priorContext===undefined)delete process.env.DOCKER_CONTEXT;else process.env.DOCKER_CONTEXT=priorContext}
 });
+test('multifile project stages nested files and runs isolated go test with cleanup',async()=>{let dir;const fake=async(cmd,args)=>{if(args[0]==='context')return {code:0,output:'unix:///var/run/docker.sock'};if(args[0]==='run'){dir=args.find(x=>x.startsWith('type=bind,')).match(/src=(.*),dst=\/work,readonly/)[1];assert.equal(await readFile(dir+'/internal/task/task_test.go','utf8'),'package task');assert.match(await readFile(dir+'/go.mod','utf8'),/academy.local\/project\n\ngo 1\.26\b/);assert.ok(args.includes('--network=none'));assert.ok(args.includes('--read-only'));assert.ok(args.includes('GOPROXY=off'));assert.deepEqual(args.slice(-3),['-count=1','-timeout=15s','./...']);return {code:0,output:'? no test files'}}return {code:0,output:''}};const r=createDockerRunner({runCommand:mockDocker(fake)});const result=await r.runProject({files:[{path:'main.go',content:'package main'},{path:'internal/task/task_test.go',content:'package task'}],mode:'test'});assert.equal(result.status,'Completed');assert.match(result.message,/наличие тестов не проверяется/);await assert.rejects(access(dir));assert.equal((await r.runProject({files:[{path:'../x.go',content:''}],mode:'run'})).status,'Internal Error')});

@@ -14,10 +14,10 @@ export function validateExams(bank,catalog){
  return errors;
 }
 export const publicExam=exam=>({id:exam.id,revision:exam.revision,title:exam.title,description:exam.description,passPercent:exam.passPercent,questions:exam.questions.map(({id,lesson,prompt,options})=>({id,lesson,prompt,options}))});
-export function gradeExam(exam,body){
+export function gradeExam(exam,body,{allowUnanswered=false}={}){
  if(body?.revision!==exam.revision)return {status:409,error:'Набор вопросов изменился. Начните проверку заново.'};
- if(!Array.isArray(body.answers)||body.answers.length!==exam.questions.length||body.answers.some((a,i)=>!a||a.id!==exam.questions[i].id||!Number.isInteger(a.answer)||a.answer<0||a.answer>=exam.questions[i].options.length))return {status:400,error:'Ответьте на каждый вопрос в указанном порядке.'};
- const results=exam.questions.map((q,i)=>({id:q.id,lesson:q.lesson,correct:q.answer===body.answers[i].answer,explanation:q.explanation}));
+ if(!Array.isArray(body.answers)||body.answers.length!==exam.questions.length||body.answers.some((a,i)=>!a||a.id!==exam.questions[i].id||!(allowUnanswered&&a.answer===null)&&(!Number.isInteger(a.answer)||a.answer<0||a.answer>=exam.questions[i].options.length)))return {status:400,error:'Ответьте на каждый вопрос в указанном порядке.'};
+ const results=exam.questions.map((q,i)=>({id:q.id,lesson:q.lesson,correct:q.answer===body.answers[i].answer,answered:body.answers[i].answer!==null,explanation:q.explanation}));
  const correct=results.filter(r=>r.correct).length,total=results.length;
  return {status:200,result:{correct,total,passPercent:exam.passPercent,passed:correct*100>=exam.passPercent*total,results}};
 }
@@ -31,10 +31,15 @@ export function validateExamSession(row){
  const lessons=exam.questions.map(q=>({id:q?.lesson}));
  if(validateExams({version:1,exams:[exam]},{lessons}).length)return false;
  if(!Array.isArray(answers)||answers.length!==exam.questions.length||answers.some((a,i)=>a!==null&&(!Number.isInteger(a)||a<0||a>=exam.questions[i].options.length)))return false;
- return row.status!=='completed'||answers.every(a=>a!==null);
+ if(row.deadline!==null&&(typeof row.deadline!=='string'||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(row.deadline)||!Number.isFinite(Date.parse(row.deadline))||new Date(row.deadline).toISOString()!==row.deadline||![600000,1200000,1800000,3600000].includes(Date.parse(row.deadline)-Date.parse(row.created))))return false;
+ if(row.status==='active'&&row.finished_reason!==null)return false;
+ if(row.status==='completed'&&!['submitted','timeout'].includes(row.finished_reason))return false;
+ if(row.finished_reason==='timeout'&&(row.deadline===null||Date.parse(row.updated)<Date.parse(row.deadline)))return false;
+ if(row.finished_reason==='submitted'&&row.deadline!==null&&Date.parse(row.updated)>=Date.parse(row.deadline))return false;
+ return row.status!=='completed'||row.finished_reason==='timeout'||answers.every(a=>a!==null);
 }
 export function examSessionView(row){
  const exam=JSON.parse(row.snapshot),answers=JSON.parse(row.answers);
- const result=row.status==='completed'?gradeExam(exam,{revision:exam.revision,answers:exam.questions.map((q,i)=>({id:q.id,answer:answers[i]}))}).result:null;
- return {id:row.id,status:row.status,version:row.version,created:row.created,updated:row.updated,exam:publicExam(exam),answers,result};
+ const result=row.status==='completed'?gradeExam(exam,{revision:exam.revision,answers:exam.questions.map((q,i)=>({id:q.id,answer:answers[i]}))},{allowUnanswered:row.finished_reason==='timeout'}).result:null;
+ return {id:row.id,status:row.status,version:row.version,created:row.created,updated:row.updated,deadline:row.deadline,finishedReason:row.finished_reason,exam:publicExam(exam),answers,result};
 }

@@ -1,0 +1,9 @@
+import {validProxyPath,validateModuleProxy,MAX_PROXY_FILES,MAX_PROXY_BYTES,MAX_PROXY_FILE_BYTES} from '../shared/go-module-proxy.js';
+function encode(bytes){let binary='';for(let i=0;i<bytes.length;i+=16384)binary+=String.fromCharCode(...bytes.subarray(i,i+16384));return btoa(binary)}
+// The selected folder is a Go module proxy/download directory, not a module source directory.
+export async function readModuleProxyDirectory(list){
+ if(!list||!Number.isSafeInteger(list.length)||list.length<1||list.length>5000)throw Error('Выберите папку proxy (до 5000 перечисленных файлов).');
+ let root,total=0;const chosen=[],skipped=[];
+ for(const file of list){const raw=file?.webkitRelativePath;if(typeof raw!=='string'||!raw.isWellFormed()||raw.length>4096||raw.includes('\\')||raw.includes('\0'))throw Error('Браузер не предоставил корректные пути.');const parts=raw.split('/');if(parts.length<2||parts.some(x=>!x||x==='.'||x==='..'))throw Error('Некорректный путь файла.');if(root===undefined)root=parts[0];else if(root!==parts[0])throw Error('Выберите одну папку.');const path=parts.slice(1).join('/');if(!validProxyPath(path)){skipped.push(path);continue}if(!Number.isSafeInteger(file.size)||file.size<0||file.size>MAX_PROXY_FILE_BYTES||(total+=file.size)>MAX_PROXY_BYTES)throw Error('Превышен размер файлов локального proxy.');chosen.push({file,path});if(chosen.length>MAX_PROXY_FILES)throw Error('Слишком много файлов локального proxy.');}
+ if(!chosen.length)throw Error('Подходящие файлы Go proxy не найдены.');const files=[];for(const {file,path} of chosen){const bytes=new Uint8Array(await file.arrayBuffer());if(bytes.length!==file.size)throw Error('Размер файла изменился при чтении.');files.push({path,data:encode(bytes)})}const proxy={version:1,files},error=validateModuleProxy(proxy);if(error)throw Error(error);return {proxy,skipped,total};
+}
