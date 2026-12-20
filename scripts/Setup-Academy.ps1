@@ -16,6 +16,9 @@ if ($LASTEXITCODE -ne 0) { throw 'npm ci завершился ошибкой.' }
 Write-Host 'Сборка интерфейса...'
 & npm.cmd run build
 if ($LASTEXITCODE -ne 0) { throw 'Сборка интерфейса не выполнена.' }
+Write-Host 'Проверка локального запуска во временном каталоге (без Docker)...'
+& node.exe scripts/check-installation.js
+if ($LASTEXITCODE -ne 0) { throw 'Локальная проверка не прошла. Данные пользователя не изменены.' }
 
 if (-not (Get-Command docker.exe -ErrorAction SilentlyContinue)) {
   Write-Warning 'Docker CLI не найден. Курс и SQL Playground доступны; Go Runner будет недоступен.'

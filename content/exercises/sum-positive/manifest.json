@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "id": "sum-positive",
+  "openTests": ["TestSumPositiveExample"],
+  "hiddenTests": ["TestSumPositiveEdges", "TestSumPositiveDoesNotModifyInput"]
+}

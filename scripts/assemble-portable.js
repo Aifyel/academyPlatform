@@ -1,0 +1,59 @@
+// Release assembly. Windows CLI uses the current x64 Node runtime and creates only a new directory.
+import {copyFileSync,cpSync,existsSync,lstatSync,mkdirSync,readFileSync,readdirSync,realpathSync,renameSync,statSync,unlinkSync,writeFileSync} from 'node:fs';
+import {spawnSync} from 'node:child_process';
+import {createHash} from 'node:crypto';
+import {createReadStream} from 'node:fs';
+import {basename,dirname,join,relative,resolve,isAbsolute} from 'node:path';
+import {fileURLToPath,pathToFileURL} from 'node:url';
+import {homedir} from 'node:os';
+
+const SOURCE=fileURLToPath(new URL('../',import.meta.url));
+const contained=(parent,child)=>{const rel=relative(parent,child);return rel===''||(!isAbsolute(rel)&&rel!=='..'&&!rel.startsWith('..'+(process.platform==='win32'?'\\':'/')))};
+function checkNoLinks(path){const s=lstatSync(path);if(s.isSymbolicLink())throw Error(`Символьная ссылка в исходных файлах: ${path}`);if(s.isDirectory())for(const name of readdirSync(path))checkNoLinks(join(path,name));else if(!s.isFile())throw Error(`Неподдерживаемый исходный файл: ${path}`)}
+async function sha256(path){const hash=createHash('sha256');for await(const chunk of createReadStream(path))hash.update(chunk);return hash.digest('hex')}
+export async function fetchNodeLicense(version){
+ if(!/^\d+\.\d+\.\d+$/.test(version))throw Error('Некорректная версия Node.js.');
+ const response=await fetch(`https://api.github.com/repos/nodejs/node/contents/LICENSE?ref=v${version}`,{headers:{'User-Agent':'Go-Backend-Academy-build','Accept':'application/vnd.github+json'},redirect:'error',signal:AbortSignal.timeout(20000)});
+ if(!response.ok)throw Error(`Не удалось получить лицензию Node.js ${version}: HTTP ${response.status}.`);
+ let bytes=0;const chunks=[];for await(const chunk of response.body){bytes+=chunk.length;if(bytes>600000)throw Error('Ответ с лицензией слишком велик.');chunks.push(Buffer.from(chunk))}
+ const data=JSON.parse(Buffer.concat(chunks).toString('utf8'));if(data.path!=='LICENSE'||data.encoding!=='base64'||typeof data.content!=='string')throw Error('Не удалось проверить формат лицензии Node.js.');
+ const result=Buffer.from(data.content.replace(/\s/g,''),'base64');if(result.length<1000||result.length>400000||!result.toString('utf8').includes('Node.js'))throw Error('Некорректная лицензия Node.js.');return result;
+}
+function runNpm(args,cwd){
+ const windows=process.platform==='win32';const cmd=windows?(process.env.ComSpec||'cmd.exe'):'npm';const commandArgs=windows?['/d','/s','/c','npm.cmd',...args]:args;
+ const r=spawnSync(cmd,commandArgs,{cwd,stdio:'inherit',windowsHide:true,timeout:600000});if(r.error||r.status!==0)throw Error('Команда npm не завершена: '+args.join(' '));
+}
+export function installProduction(stage){runNpm(['ci','--omit=dev','--ignore-scripts','--no-audit','--no-fund'],stage)}
+export function verifyStage(stage,runtime){
+ const result=spawnSync(runtime,['scripts/check-installation.js','--full'],{cwd:stage,stdio:'inherit',windowsHide:true,timeout:60000});if(result.error||result.status!==0)throw Error('Проверка собранного каталога не пройдена.');
+}
+// Injectable operations allow failure and file-boundary tests without creating a release.
+export async function assemblePortable({output,source=SOURCE,runtime=process.execPath,version=process.versions.node,license,install=installProduction,verify=verifyStage,dataRoot}={}){
+ if(typeof output!=='string'||!output.trim())throw Error('Укажите новый выходной каталог.');
+ const root=realpathSync(source),out=resolve(output),parent=realpathSync(dirname(out)),actual=join(parent,basename(out));
+ if(contained(root,actual))throw Error('Выходной каталог должен находиться вне исходного репозитория.');
+ const userData=dataRoot||join(process.env.LOCALAPPDATA||join(homedir(),'.local','share'),'GoBackendAcademy');
+ if(contained(resolve(userData),actual))throw Error('Выходной каталог не должен находиться в папке данных пользователя.');
+ if(existsSync(actual))throw Error('Выходной каталог уже существует; перезапись запрещена.');
+ const node=realpathSync(runtime);if(!statSync(node).isFile())throw Error('Исполняемый файл Node.js недоступен.');
+ if(!Buffer.isBuffer(license)||license.length<1000||license.length>400000)throw Error('Нужна лицензия Node.js для используемой версии.');
+ const fixed=['server','shared','content','dist','package.json','package-lock.json','README.md','RUNNER.md','INSTALL.md','PORTABLE.md','Start-Academy.cmd'];
+ for(const item of fixed)checkNoLinks(join(root,item));checkNoLinks(join(root,'src','designMath.js'));for(const item of ['Start-Academy.ps1','check-installation.js','Check-Portable.cmd'])checkNoLinks(join(root,'scripts',item));
+ mkdirSync(actual);const marker=join(actual,'BUILD_INCOMPLETE.txt');writeFileSync(marker,'Сборка не завершена. Не запускайте файлы этого каталога.\n');const stage=join(actual,'.working');mkdirSync(stage);
+ for(const item of fixed)cpSync(join(root,item),join(stage,item),{recursive:true,errorOnExist:true,force:false});
+ mkdirSync(join(stage,'src'));copyFileSync(join(root,'src','designMath.js'),join(stage,'src','designMath.js'));
+ mkdirSync(join(stage,'scripts'));for(const item of ['Start-Academy.ps1','check-installation.js'])copyFileSync(join(root,'scripts',item),join(stage,'scripts',item));copyFileSync(join(root,'scripts','Check-Portable.cmd'),join(stage,'Check-Portable.cmd'));
+ mkdirSync(join(stage,'runtime'));const bundled=join(stage,'runtime','node.exe');copyFileSync(node,bundled);mkdirSync(join(stage,'licenses','nodejs'),{recursive:true});writeFileSync(join(stage,'licenses','nodejs','LICENSE'),license);
+ writeFileSync(join(stage,'portable.json'),JSON.stringify({format:'go-backend-academy-portable',version:1,nodeVersion:version,nodeSha256:await sha256(bundled),runnerImage:'golang:1.26'},null,2)+'\n');
+ await install(stage);if(!existsSync(join(stage,'node_modules')))throw Error('Production-зависимости отсутствуют.');await verify(stage,bundled);
+ const finished=join(actual,'GoBackendAcademy');renameSync(stage,finished);unlinkSync(marker);return finished;
+}
+async function main(){
+ if(process.platform!=='win32'||process.arch!=='x64')throw Error('Сборка переносимой версии поддерживается только на Windows x64 с Node.js x64.');
+ const [major,minor]=process.versions.node.split('.').map(Number);if(major<22||(major===22&&minor<13))throw Error('Для сборки нужен Node.js 22.13 или новее.');
+ if(process.argv.length!==4||process.argv[2]!=='--out')throw Error('Использование: node scripts/assemble-portable.js --out <новый-каталог-вне-проекта>');
+ if(existsSync(resolve(process.argv[3])))throw Error('Выходной каталог уже существует; перезапись запрещена.');
+ runNpm(['run','validate:content'],SOURCE);runNpm(['run','build'],SOURCE);
+ const license=await fetchNodeLicense(process.versions.node);const dir=await assemblePortable({output:process.argv[3],license});console.log(`Каталог сборки: ${dir}\nЗапуск: Start-Academy.cmd. Docker и Windows-сценарии требуют отдельной проверки.`);
+}
+if(process.argv[1]&&pathToFileURL(resolve(process.argv[1])).href===import.meta.url)main().catch(e=>{console.error(e.message);process.exitCode=1});

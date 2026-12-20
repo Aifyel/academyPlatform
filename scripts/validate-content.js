@@ -1,4 +1,8 @@
 import {readFileSync} from 'node:fs';
+import {validateExerciseRegistry} from '../server/exercise-registry.js';
+import {validateDesignCases,defaultDesignCases} from '../server/design-cases.js';
+import {validateSqlAssignments,defaultSqlAssignments} from '../server/sql-assignments.js';
+import {validateProjectAssignments,defaultAssignments} from '../server/project-assignments.js';
 import {validateExams} from '../server/exams.js';
 import {fileURLToPath} from 'node:url';
 
@@ -22,13 +26,13 @@ export function validateCatalog(c) {
     if(!Array.isArray(l.goals)||!l.goals.length||l.goals.some(x=>typeof x!=='string'||!x.trim()))errors.push(`${l.id}: нет целей`);
     const q=l.question;
     if(!q||typeof q.prompt!=='string'||!q.prompt.trim()||!Array.isArray(q.options)||q.options.length<2||q.options.some(x=>typeof x!=='string'||!x.trim())||new Set(q.options).size!==q.options.length||!Number.isInteger(q.answer)||q.answer<0||q.answer>=q.options.length||typeof q.explanation!=='string'||!q.explanation.trim())errors.push(`${l.id}: некорректный вопрос`);
-    if(l.exercise){const e=l.exercise;if(!/^[a-z0-9-]+$/.test(e.id||'')||exerciseIds.has(e.id))errors.push(`${l.id}: некорректный или повторный ID упражнения`);exerciseIds.add(e.id);for(const key of ['title','difficulty','description','starter','hint','solution','tests'])if(typeof e[key]!=='string'||!e[key].trim())errors.push(`${l.id}: в упражнении отсутствует ${key}`)}
+    if(l.exercise){const e=l.exercise;if(!/^[a-z0-9-]{1,80}$/.test(e.id||'')||e.id==='playground'||exerciseIds.has(e.id))errors.push(`${l.id}: некорректный или повторный ID упражнения`);exerciseIds.add(e.id);for(const key of ['title','difficulty','description','starter','hint','solution','tests'])if(typeof e[key]!=='string'||!e[key].trim())errors.push(`${l.id}: в упражнении отсутствует ${key}`)}
   }
   return errors;
 }
 if(process.argv[1]===fileURLToPath(import.meta.url)){
   const catalog=JSON.parse(readFileSync(new URL('../content/catalog.json',import.meta.url),'utf8'));
   const exams=JSON.parse(readFileSync(new URL('../content/exams.json',import.meta.url),'utf8'));
-  const errors=[...validateCatalog(catalog),...validateExams(exams,catalog)];
-  if(errors.length){console.error(errors.join('\n'));process.exitCode=1}else console.log(`Каталог: ${catalog.modules.length} модулей, ${catalog.lessons.length} вводных глав, ${exams.exams.length} пробных проверок. Структурная проверка пройдена; педагогическая полнота и корректность кода не проверяются.`);
+  const errors=[...validateCatalog(catalog),...validateExams(exams,catalog),...validateExerciseRegistry(catalog),...validateProjectAssignments(defaultAssignments),...validateSqlAssignments(defaultSqlAssignments),...validateDesignCases(defaultDesignCases)];
+  if(errors.length){console.error(errors.join('\n'));process.exitCode=1}else console.log(`Каталог: ${catalog.modules.length} модулей, ${catalog.lessons.length} вводных глав, ${exams.exams.length} пробных проверок, ${defaultAssignments.assignments.length} проектных заданий, ${defaultSqlAssignments.assignments.length} SQL-заданий, ${defaultDesignCases.cases.length} кейсов System Design. Структурная проверка пройдена; педагогическая полнота и корректность кода не проверяются.`);
 }

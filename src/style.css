@@ -12,3 +12,4 @@
 
 .sidebar{overflow-y:auto}.diagnostic-module select{background:var(--input);color:var(--text);border:1px solid var(--line);border-radius:6px}
 .diagnostic-history{margin-top:28px}.diagnostic-history summary{cursor:pointer;font-weight:700}
+.notes-filters{display:flex;align-items:end;gap:12px;flex-wrap:wrap}.notes-filters label{display:grid;gap:6px;color:var(--muted);font-size:12px}.notes-filters input,.notes-filters select{background:var(--input);border:1px solid var(--line);border-radius:6px;color:var(--text);padding:9px}.notes-filters input{min-width:220px;max-width:100%}.note-preview{white-space:pre-wrap;overflow-wrap:anywhere;max-height:320px;overflow:auto;font-family:inherit;font-size:13px;line-height:1.55;color:var(--text)}
