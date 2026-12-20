@@ -1,4 +1,4 @@
-# Initial source setup for Windows. It does not download Docker or a container image.
+﻿# The fixed Go image is downloaded only after confirmation.
 $ErrorActionPreference = 'Stop'
 $Root = Split-Path -Parent $PSScriptRoot
 Set-Location $Root
@@ -20,12 +20,39 @@ if ($LASTEXITCODE -ne 0) { throw 'Сборка интерфейса не вып�
 if (-not (Get-Command docker.exe -ErrorAction SilentlyContinue)) {
   Write-Warning 'Docker CLI не найден. Курс и SQL Playground доступны; Go Runner будет недоступен.'
 } else {
-  & docker.exe info --format '{{.ServerVersion}}' 2>$null | Out-Null
-  if ($LASTEXITCODE -ne 0) { Write-Warning 'Docker daemon недоступен. Запустите Docker Desktop перед использованием Go Runner.' }
-  else {
-    & docker.exe image inspect golang:1.26 2>$null | Out-Null
-    if ($LASTEXITCODE -ne 0) { Write-Warning 'Образ golang:1.26 отсутствует локально. См. RUNNER.md; автоматической загрузки нет.' }
-    else { Write-Host 'Docker и локальный образ обнаружены; реальная проверка Runner ещё необходима.' }
+  $endpoint = $null
+  if ($env:DOCKER_HOST -and $env:DOCKER_CONTEXT) {
+    Write-Warning 'Одновременно заданы DOCKER_HOST и DOCKER_CONTEXT. Выберите одно локальное подключение.'
+  } elseif ($env:DOCKER_HOST) {
+    $endpoint = $env:DOCKER_HOST
+  } else {
+    $endpoint = (& docker.exe context inspect --format '{{(index .Endpoints "docker").Host}}' 2>$null | Out-String).Trim()
+    if ($LASTEXITCODE -ne 0) { $endpoint = $null }
+  }
+  if (-not $endpoint -or ($endpoint -notmatch '^unix:///[^\s?#]+$' -and $endpoint -notmatch '^npipe:////\./pipe/[a-zA-Z0-9_.-]+$')) {
+    Write-Warning 'Не найден локальный Docker endpoint. Загрузка образа пропущена.'
+  } else {
+    # Pin every command to the validated endpoint, independent of later context changes.
+    $oldHost = $env:DOCKER_HOST; $oldContext = $env:DOCKER_CONTEXT
+    $oldTls = $env:DOCKER_TLS; $oldTlsVerify = $env:DOCKER_TLS_VERIFY; $oldCert = $env:DOCKER_CERT_PATH
+    try {
+      $env:DOCKER_HOST = $null; $env:DOCKER_CONTEXT = $null; $env:DOCKER_TLS = $null; $env:DOCKER_TLS_VERIFY = $null; $env:DOCKER_CERT_PATH = $null
+      & docker.exe --host $endpoint info --format '{{.ServerVersion}}' 2>$null | Out-Null
+      if ($LASTEXITCODE -ne 0) { Write-Warning 'Docker daemon недоступен. Запустите Docker Desktop перед использованием Go Runner.' }
+      else {
+        & docker.exe --host $endpoint image inspect golang:1.26 2>$null | Out-Null
+        if ($LASTEXITCODE -ne 0) {
+          $download = Read-Host 'Образ golang:1.26 отсутствует. Скачать официальный образ из Docker Hub? [y/N]'
+          if ($download -match '^[yYдД]$') {
+            Write-Host 'Загрузка образа. Подпись издателя не проверяется автоматически.'
+            & docker.exe --host $endpoint pull golang:1.26
+            if ($LASTEXITCODE -ne 0) { Write-Warning 'Загрузка не удалась. Её можно повторить в приложении.' }
+          }
+        } else { Write-Host 'Docker и локальный образ обнаружены; реальная проверка Runner ещё необходима.' }
+      }
+    } finally {
+      $env:DOCKER_HOST = $oldHost; $env:DOCKER_CONTEXT = $oldContext; $env:DOCKER_TLS = $oldTls; $env:DOCKER_TLS_VERIFY = $oldTlsVerify; $env:DOCKER_CERT_PATH = $oldCert
+    }
   }
 }
 $answer = Read-Host 'Создать ярлык на рабочем столе? [y/N]'
