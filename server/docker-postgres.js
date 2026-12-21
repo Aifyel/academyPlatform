@@ -48,16 +48,16 @@ export function createDockerPostgres({runCommand=command,readyTimeout=90000,dela
   if(!journal)return failure(409,'Журнал восстановления недоступен.');
   if(!acquire())return failure(409,'Лаборатория занята другим экземпляром или блокировка недоступна.',{recoveryPending:true});
   busy=true;try{const state=journalState();if(state.invalid)return failure(503,'Журнал повреждён. Проверьте Docker и папку данных вручную.',{recoveryPending:true});if(!state.record)return result(200,{ok:true});const {endpoint:host,name}=state.record;
-   const removed=await removeOwned(host,name);
+   const removed=await removeOwned(host,name,state.record.containerId);
    if(removed.foreign)return failure(409,'Принадлежность контейнера не подтверждена. Ничего не удалено; проверьте Docker вручную.',{recoveryPending:true});
    if(!removed.ok)return failure(503,'Удаление контейнера не подтверждено.',{recoveryPending:true});
    journal.clear();return result(200,{ok:true});
   }catch{return failure(503,'Очистка не подтверждена. Проверьте Docker и повторите.',{recoveryPending:true})}finally{release();busy=false}
  }
- async function remove(s){s.cleanupPending=true;const removed=await removeOwned(s.host,s.name,s.containerId);if(!removed.ok)return false;if(journal){try{journal.clear()}catch{return false}}if(current===s)current=null;release();return true}
+ async function remove(s){s.cleanupPending=true;if(journal){try{const record=journal.read();if(!record||record.endpoint!==s.host||record.name!==s.name||(record.containerId&&record.containerId!==s.containerId))return false}catch{return false}}const removed=await removeOwned(s.host,s.name,s.containerId);if(!removed.ok)return false;if(journal){try{journal.clear()}catch{return false}}if(current===s)current=null;release();return true}
  const verify=token=>{if(typeof token!=='string'||!tokenPattern.test(token))return failure(400,'Некорректный идентификатор сессии.');if(!current)return failure(410,'Сессия отсутствует.',{sessionEnded:true});if(current.token!==token)return failure(409,'Активна другая сессия.');return null};
  return {
-  async status(){if(!current&&journal){const state=journalState();if(state.invalid)return result(200,{...recoveryStatus(),message:'Журнал временной базы повреждён. Проверьте Docker и папку данных вручную.',busy,sessionActive:false});if(state.record)return result(200,{...recoveryStatus(),busy,sessionActive:false})}const ready=await preflight();const {host,...publicState}=ready;return result(200,{...publicState,busy,sessionActive:!!current})},
+  async status(){if(!current&&journal){const state=journalState();if(state.invalid)return result(200,{...recoveryStatus(),message:'Журнал временной базы повреждён. Проверьте Docker и папку данных вручную.',busy,sessionActive:false});if(state.record)return result(200,{...recoveryStatus(),...(!state.record.containerId?{identityUnbound:true,message:'Журнал не содержит ID контейнера. Переименованный контейнер может остаться незамеченным; проверьте Docker Desktop вручную перед очисткой.'}:{}),busy,sessionActive:false})}const ready=await preflight();const {host,...publicState}=ready;return result(200,{...publicState,busy,sessionActive:!!current})},
   recover,
   async prepare(confirmed){if(confirmed!==true)return failure(400,'Подтвердите загрузку образа.');if(closed||busy||current)return failure(409,'Лаборатория занята.');if(!acquire())return failure(409,'Лаборатория занята другим экземпляром.');busy=true;try{const state=journalState();if(state.invalid||state.record)return failure(409,'Сначала проверьте и очистите незавершённую базу.',{recoveryPending:true});const ready=await preflight();if(ready.available)return result(200,{ok:true,image:IMAGE});if(!ready.canDownload)return failure(503,ready.message);const pull=await docker(ready.host,['pull',IMAGE],{timeout:600000,maxOutput:5000});if(pull.code!==0||pull.failed||pull.timedOut)return failure(503,'Не удалось загрузить образ PostgreSQL.');const verified=await preflight();if(!verified.available)return failure(503,'Образ не найден после загрузки.');return result(200,{ok:true,image:IMAGE})}finally{release();busy=false}},
   async start(confirmed,{signal}={}){
@@ -72,6 +72,7 @@ export function createDockerPostgres({runCommand=command,readyTimeout=90000,dela
     // session so renaming or reusing its name cannot redirect later commands.
     const ids=String(started.output||'').split(/\r?\n/).map(x=>x.trim()).filter(x=>/^[a-f0-9]{64}$/.test(x));
     if(ids.length===1&&!started.truncated)s.containerId=ids[0];
+    if(s.containerId&&journal){try{journal.bindContainer(s.host,s.name,s.containerId)}catch{s.cleanupPending=true;return failure(503,'Не удалось сохранить ID контейнера в журнале. Проверьте Docker Desktop и повторите очистку.',{cleanupPending:true,session:s.token})}}
     if(started.code!==0||started.failed||started.timedOut||signal?.aborted){const removed=await remove(s);return failure(503,removed?'Контейнер не запущен или запуск отменён.':'Не удалось подтвердить удаление контейнера; проверьте Docker Desktop.',{cleanupPending:!removed,...(!removed?{session:s.token}:{})})}
     if(!s.containerId){s.cleanupPending=true;return failure(503,'Docker не вернул однозначный ID контейнера. Проверьте Docker Desktop и повторите очистку.',{cleanupPending:true,session:s.token})}
     const ownership=await docker(s.host,['inspect','--format','{{.Id}} {{index .Config.Labels "academy.component"}} {{index .Config.Labels "academy.session"}}',s.containerId],{timeout:5000,maxOutput:1000});

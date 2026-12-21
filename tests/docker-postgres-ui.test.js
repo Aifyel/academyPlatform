@@ -52,3 +52,10 @@ test('cleanup indication from SQL in another tab disables operations but retains
  assert.equal(screen.getByText('Выполнить A').disabled,true);assert.equal(screen.getByText('Выгрузить SQL A').disabled,false);assert.ok(screen.getByDisplayValue('SELECT version();'));
  cleanup();
 });
+
+test('legacy recovery asks for manual Docker review before cleanup by name',async()=>{
+ setup();let prompt='',recoveryCalls=0;globalThis.confirm=message=>{prompt=message;return false};
+ globalThis.fetch=async(url)=>{if(url.endsWith('/list'))return reply({snapshots:[]});if(url.endsWith('/status'))return reply({available:false,recoveryPending:true,identityUnbound:true,message:'Журнал не содержит ID контейнера.'});if(url.endsWith('/recover'))recoveryCalls++;throw Error(url)};
+ show();fireEvent.click(await screen.findByText('Очистить незавершённую базу'));
+ assert.match(prompt,/нет ID контейнера/);assert.match(prompt,/проверьте Docker Desktop/);assert.equal(recoveryCalls,0);cleanup();
+});
