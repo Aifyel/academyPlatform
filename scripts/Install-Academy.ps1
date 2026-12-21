@@ -82,6 +82,10 @@ try {
   $programSource = Join-Path $Source 'portable.json'
   $archive = Join-Path $Source 'GoBackendAcademy-Setup.zip'
   if (-not (Test-Path -LiteralPath $programSource -PathType Leaf) -and -not (Test-Path -LiteralPath $archive -PathType Leaf)) {
+    $looksLikeSource = (Test-Path -LiteralPath (Join-Path $Source 'package.json') -PathType Leaf) -and (Test-Path -LiteralPath (Join-Path $Source 'server\index.js') -PathType Leaf) -and (Test-Path -LiteralPath (Join-Path $Source 'src\main.jsx') -PathType Leaf)
+    if ($looksLikeSource) {
+      throw 'Похоже, это папка исходного кода (есть package.json, server и src), а не распакованная поставка: рядом с установщиком нет ни portable.json, ни GoBackendAcademy-Setup.zip. Положите собранный GoBackendAcademy-Setup.zip рядом с Install-Academy.cmd и повторите запуск, либо запустите программу из исходников без установщика: npm ci --ignore-scripts --no-audit --no-fund, затем npm run build, затем Start-Academy.cmd. Исходный ZIP репозитория (Code, Download ZIP) установщиком не является.'
+    }
     throw 'Рядом с установщиком не найдены ни программа (portable.json), ни архив GoBackendAcademy-Setup.zip. Распакуйте скачанный установщик полностью или укажите -Source.'
   }
 

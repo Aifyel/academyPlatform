@@ -17,6 +17,10 @@ test('installer unpacks the setup archive or copies program files into a subfold
  assert.match(installer,/\$isDefaultDestination/);
  assert.match(installer,/Test-SameOrInside \$Source \$Destination\) -and -not \$isDefaultDestination/);
  assert.match(installer,/кроме штатной подпапки GoBackendAcademy/);
+ // Папка исходников без собранного комплекта получает отдельную понятную подсказку.
+ assert.match(installer,/\$looksLikeSource/);
+ assert.match(installer,/папка исходного кода/);
+ assert.match(installer,/Исходный ZIP репозитория \(Code, Download ZIP\) установщиком не является/);
  // Проверка до перемещения: незавершённая сборка, манифест и хэш встроенного Node.js.
  assert.match(installer,/BUILD_INCOMPLETE\.txt/);
  assert.match(installer,/Get-FileHash/);
