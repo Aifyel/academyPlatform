@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "id": "service-log",
+  "openTests": [
+    "TestServiceLogExample"
+  ],
+  "hiddenTests": [
+    "TestServiceLogEmptyPrefix"
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "id": "clamp-int-task",
+  "openTests": [
+    "TestClampIntExample"
+  ],
+  "hiddenTests": [
+    "TestClampIntEdges"
+  ]
+}

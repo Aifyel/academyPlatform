@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "id": "holder-name",
+  "openTests": [
+    "TestHolderNameExample"
+  ],
+  "hiddenTests": [
+    "TestHolderNameNilEmbedded"
+  ]
+}

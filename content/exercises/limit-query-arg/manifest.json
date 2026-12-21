@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "id": "limit-query-arg",
+  "openTests": [
+    "TestBuildLimitQueryExample"
+  ],
+  "hiddenTests": [
+    "TestBuildLimitQueryDoesNotInterpolate"
+  ]
+}

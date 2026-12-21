@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "id": "clone-user",
+  "openTests": [
+    "TestCloneUserExample"
+  ],
+  "hiddenTests": [
+    "TestCloneUserNilTags"
+  ]
+}

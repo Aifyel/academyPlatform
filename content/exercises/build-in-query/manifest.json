@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "id": "build-in-query",
+  "openTests": [
+    "TestBuildInQueryExample"
+  ],
+  "hiddenTests": [
+    "TestBuildInQueryEmpty"
+  ]
+}

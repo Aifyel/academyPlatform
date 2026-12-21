@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "id": "valid-username",
+  "openTests": [
+    "TestValidUsernameExample"
+  ],
+  "hiddenTests": [
+    "TestValidUsernameEdges"
+  ]
+}

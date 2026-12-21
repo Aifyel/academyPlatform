@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "id": "build-user-query",
+  "openTests": [
+    "TestBuildUserQueryExample"
+  ],
+  "hiddenTests": [
+    "TestBuildUserQueryDoesNotInterpolate"
+  ]
+}

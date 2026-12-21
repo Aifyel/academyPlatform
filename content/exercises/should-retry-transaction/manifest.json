@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "id": "should-retry-transaction",
+  "openTests": [
+    "TestShouldRetryTxExample"
+  ],
+  "hiddenTests": [
+    "TestShouldRetryTxEdges"
+  ]
+}

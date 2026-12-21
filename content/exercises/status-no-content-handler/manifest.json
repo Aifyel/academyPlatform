@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "id": "status-no-content-handler",
+  "openTests": [
+    "TestStatusHandlerExample"
+  ],
+  "hiddenTests": [
+    "TestStatusHandlerMethod"
+  ]
+}

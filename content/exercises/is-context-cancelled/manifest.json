@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "id": "is-context-cancelled",
+  "openTests": [
+    "TestIsCancelledExample"
+  ],
+  "hiddenTests": [
+    "TestIsCancelledActive"
+  ]
+}

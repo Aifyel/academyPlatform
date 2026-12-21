@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "id": "is-exported-name",
+  "openTests": [
+    "TestIsExportedExample"
+  ],
+  "hiddenTests": [
+    "TestIsExportedEdges"
+  ]
+}

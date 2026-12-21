@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "id": "rune-count",
+  "openTests": [
+    "TestRuneCountExample"
+  ],
+  "hiddenTests": [
+    "TestRuneCountEdges"
+  ]
+}

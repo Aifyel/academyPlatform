@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "id": "valid-session-token",
+  "openTests": [
+    "TestValidSessionTokenExample"
+  ],
+  "hiddenTests": [
+    "TestValidSessionTokenEdges"
+  ]
+}

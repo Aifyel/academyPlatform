@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "id": "json-error-handler",
+  "openTests": [
+    "TestJSONErrorExample"
+  ],
+  "hiddenTests": [
+    "TestJSONErrorContentType"
+  ]
+}

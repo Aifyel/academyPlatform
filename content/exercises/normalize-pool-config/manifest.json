@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "id": "normalize-pool-config",
+  "openTests": [
+    "TestNormalizePoolExample"
+  ],
+  "hiddenTests": [
+    "TestNormalizePoolEdges"
+  ]
+}

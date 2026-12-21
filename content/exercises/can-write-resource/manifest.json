@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "id": "can-write-resource",
+  "openTests": [
+    "TestCanWriteResourceExample"
+  ],
+  "hiddenTests": [
+    "TestCanWriteResourceEdges"
+  ]
+}

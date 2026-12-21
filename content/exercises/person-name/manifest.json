@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "id": "person-name",
+  "openTests": [
+    "TestPersonNameExample"
+  ],
+  "hiddenTests": [
+    "TestPersonNameEmpty"
+  ]
+}

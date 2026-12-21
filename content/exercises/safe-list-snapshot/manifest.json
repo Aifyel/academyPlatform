@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "id": "safe-list-snapshot",
+  "openTests": [
+    "TestSafeListExample"
+  ],
+  "hiddenTests": [
+    "TestSafeListSnapshotIndependent"
+  ]
+}

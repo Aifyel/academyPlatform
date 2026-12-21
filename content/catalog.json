@@ -407,6 +407,16 @@
           "hint": "Обойдите срез через range и добавляйте к сумме только числа больше нуля.",
           "solution": "package solution\n\nfunc SumPositive(nums []int) int {\n    sum := 0\n    for _, n := range nums {\n        if n > 0 { sum += n }\n    }\n    return sum\n}\n",
           "tests": "package solution\n\nimport \"testing\"\n\nfunc TestSumPositiveExample(t *testing.T) {\n if got := SumPositive([]int{-2, 0, 3, 5}); got != 8 { t.Fatalf(\"got %d, want 8\", got) }\n}\n"
+        },
+        {
+          "id": "clamp-score",
+          "title": "Скоринг с границами",
+          "difficulty": "Базовый",
+          "description": "Реализуйте ClampScore(score int) int: значение ниже 0 верните как 0, выше 100 — как 100, остальные значения возвращайте без изменения. Используйте отдельные ветки возврата, чтобы правило читалось сверху вниз.",
+          "starter": "package solution\n\nfunc ClampScore(score int) int {\n    // Реализуйте ограничение диапазона.\n    return score\n}\n",
+          "hint": "Сначала проверьте score < 0, затем score > 100. Остальное значение уже допустимо.",
+          "solution": "package solution\n\nfunc ClampScore(score int) int {\n    if score < 0 {\n        return 0\n    }\n    if score > 100 {\n        return 100\n    }\n    return score\n}\n",
+          "tests": "package solution\n\nimport \"testing\"\n\nfunc TestClampScoreExamples(t *testing.T) {\n    if got := ClampScore(42); got != 42 {\n        t.Fatalf(\"ClampScore(42) = %d, want 42\", got)\n    }\n}\n"
         }
       ]
     },
@@ -665,16 +675,38 @@
           }
         ]
       },
-      "exercise": {
-        "id": "clone-ints",
-        "title": "Независимая копия списка",
-        "difficulty": "Базовый",
-        "description": "Реализуйте CloneInts(input []int) []int. Для nil входа верните nil. Для любого не-nil входа верните не-nil срез той же длины с теми же значениями в том же порядке. Изменение элементов результата не должно изменять вход, а изменение элементов входа — результат. Для пустого не-nil входа результат тоже должен быть не-nil. Не изменяйте входной срез. Вместимость результата не задаётся.",
-        "starter": "package solution\n\nfunc CloneInts(input []int) []int {\n    // Создайте независимую копию, сохранив различие nil и пустого среза.\n    return nil\n}\n",
-        "hint": "Сначала отдельно обработайте input == nil. Для остальных значений создайте make([]int, len(input)), скопируйте элементы функцией copy и верните новый срез.",
-        "solution": "package solution\n\nfunc CloneInts(input []int) []int {\n    if input == nil {\n        return nil\n    }\n    result := make([]int, len(input))\n    copy(result, input)\n    return result\n}\n",
-        "tests": "package solution\n\nimport (\n \"reflect\"\n \"testing\"\n)\n\nfunc TestCloneIntsExamples(t *testing.T) {\n input := []int{3, -1, 0}\n got := CloneInts(input)\n if !reflect.DeepEqual(got, input) { t.Fatalf(\"CloneInts(%v) = %v; want equal values\", input, got) }\n got[0] = 9\n if input[0] != 3 { t.Error(\"changing result must not change input\") }\n}\n"
-      }
+      "exercises": [
+        {
+          "id": "clone-ints",
+          "title": "Независимая копия списка",
+          "difficulty": "Базовый",
+          "description": "Реализуйте CloneInts(input []int) []int. Для nil входа верните nil. Для любого не-nil входа верните не-nil срез той же длины с теми же значениями в том же порядке. Изменение элементов результата не должно изменять вход, а изменение элементов входа — результат. Для пустого не-nil входа результат тоже должен быть не-nil. Не изменяйте входной срез. Вместимость результата не задаётся.",
+          "starter": "package solution\n\nfunc CloneInts(input []int) []int {\n    // Создайте независимую копию, сохранив различие nil и пустого среза.\n    return nil\n}\n",
+          "hint": "Сначала отдельно обработайте input == nil. Для остальных значений создайте make([]int, len(input)), скопируйте элементы функцией copy и верните новый срез.",
+          "solution": "package solution\n\nfunc CloneInts(input []int) []int {\n    if input == nil {\n        return nil\n    }\n    result := make([]int, len(input))\n    copy(result, input)\n    return result\n}\n",
+          "tests": "package solution\n\nimport (\n \"reflect\"\n \"testing\"\n)\n\nfunc TestCloneIntsExamples(t *testing.T) {\n input := []int{3, -1, 0}\n got := CloneInts(input)\n if !reflect.DeepEqual(got, input) { t.Fatalf(\"CloneInts(%v) = %v; want equal values\", input, got) }\n got[0] = 9\n if input[0] != 3 { t.Error(\"changing result must not change input\") }\n}\n"
+        },
+        {
+          "id": "first-or-zero",
+          "title": "Первый элемент или ноль",
+          "difficulty": "Базовый",
+          "description": "Реализуйте FirstOrZero(nums []int) int. Для пустого или nil среза верните 0, иначе первый элемент. Проверяйте длину до обращения по индексу.",
+          "starter": "package solution\n\nfunc FirstOrZero(nums []int) int {\n    // Проверьте длину среза.\n    return 0\n}\n",
+          "hint": "Если len(nums) == 0, верните 0. Иначе верните nums[0].",
+          "solution": "package solution\n\nfunc FirstOrZero(nums []int) int {\n    if len(nums) == 0 {\n        return 0\n    }\n    return nums[0]\n}\n",
+          "tests": "package solution\n\nimport \"testing\"\n\nfunc TestFirstOrZeroExample(t *testing.T) {\n    if got := FirstOrZero([]int{7, 8}); got != 7 {\n        t.Fatalf(\"FirstOrZero = %d, want 7\", got)\n    }\n}\n"
+        },
+        {
+          "id": "append-name-safe",
+          "title": "Безопасное добавление в срез",
+          "difficulty": "Средний",
+          "description": "Реализуйте AppendName(names []string, name string) []string так, чтобы результат содержал прежние элементы и name в конце, а исходный срез и его backing array не изменялись даже при наличии свободной capacity.",
+          "starter": "package solution\n\nfunc AppendName(names []string, name string) []string {\n    // Сначала создайте независимую копию.\n    return names\n}\n",
+          "hint": "Сделайте копию через append([]string(nil), names...) и только копию передайте в append вместе с name.",
+          "solution": "package solution\n\nfunc AppendName(names []string, name string) []string {\n    out := append([]string(nil), names...)\n    return append(out, name)\n}\n",
+          "tests": "package solution\n\nimport \"testing\"\n\nfunc TestAppendNameExample(t *testing.T) {\n    got := AppendName([]string{\"Ada\"}, \"Grace\")\n    if len(got) != 2 || got[1] != \"Grace\" {\n        t.Fatalf(\"AppendName = %v, want [Ada Grace]\", got)\n    }\n}\n"
+        }
+      ]
     },
     {
       "id": "interfaces",
@@ -919,16 +951,38 @@
           }
         ]
       },
-      "exercise": {
-        "id": "lookup-name",
-        "title": "Поиск имени через интерфейс",
-        "difficulty": "Базовый",
-        "description": "Реализуйте LookupName(finder NameFinder, id int) (string, error). Интерфейс NameFinder уже объявлен в заготовке. Если id не положителен или finder — nil интерфейс, верните пустую строку и ненулевую ошибку, не вызывая зависимость. Иначе вызовите finder.FindName(id) ровно один раз. Если он вернул ошибку, верните пустую строку и ту же самую ошибку без оборачивания. При успехе верните строку без изменений и nil, включая пустую строку. Текст собственных ошибок не проверяется. Типизированный nil-указатель внутри не-nil интерфейса не передаётся; распознавать его не требуется.",
-        "starter": "package solution\n\ntype NameFinder interface {\n    FindName(id int) (string, error)\n}\n\nfunc LookupName(finder NameFinder, id int) (string, error) {\n    // Проверьте вход и вызовите зависимость по контракту.\n    return \"\", nil\n}\n",
-        "hint": "До вызова проверьте id <= 0 и finder == nil, при необходимости верните errors.New. Получите name, err из finder.FindName(id); если err != nil, верните пустую строку и err, иначе name и nil.",
-        "solution": "package solution\n\nimport \"errors\"\n\ntype NameFinder interface {\n    FindName(id int) (string, error)\n}\n\nfunc LookupName(finder NameFinder, id int) (string, error) {\n    if id <= 0 || finder == nil {\n        return \"\", errors.New(\"invalid finder or id\")\n    }\n    name, err := finder.FindName(id)\n    if err != nil {\n        return \"\", err\n    }\n    return name, nil\n}\n",
-        "tests": "package solution\n\nimport \"testing\"\n\ntype fakeNameFinder struct {\n name string\n err error\n calls int\n lastID int\n}\n\nfunc (f *fakeNameFinder) FindName(id int) (string, error) {\n f.calls++\n f.lastID = id\n return f.name, f.err\n}\n\nfunc TestLookupNameExamples(t *testing.T) {\n finder := &fakeNameFinder{name: \"Ada\"}\n got, err := LookupName(finder, 42)\n if err != nil || got != \"Ada\" { t.Fatalf(\"LookupName = %q, %v; want Ada, nil\", got, err) }\n if finder.calls != 1 || finder.lastID != 42 { t.Errorf(\"calls = %d, id = %d; want 1, 42\", finder.calls, finder.lastID) }\n}\n"
-      }
+      "exercises": [
+        {
+          "id": "lookup-name",
+          "title": "Поиск имени через интерфейс",
+          "difficulty": "Базовый",
+          "description": "Реализуйте LookupName(finder NameFinder, id int) (string, error). Интерфейс NameFinder уже объявлен в заготовке. Если id не положителен или finder — nil интерфейс, верните пустую строку и ненулевую ошибку, не вызывая зависимость. Иначе вызовите finder.FindName(id) ровно один раз. Если он вернул ошибку, верните пустую строку и ту же самую ошибку без оборачивания. При успехе верните строку без изменений и nil, включая пустую строку. Текст собственных ошибок не проверяется. Типизированный nil-указатель внутри не-nil интерфейса не передаётся; распознавать его не требуется.",
+          "starter": "package solution\n\ntype NameFinder interface {\n    FindName(id int) (string, error)\n}\n\nfunc LookupName(finder NameFinder, id int) (string, error) {\n    // Проверьте вход и вызовите зависимость по контракту.\n    return \"\", nil\n}\n",
+          "hint": "До вызова проверьте id <= 0 и finder == nil, при необходимости верните errors.New. Получите name, err из finder.FindName(id); если err != nil, верните пустую строку и err, иначе name и nil.",
+          "solution": "package solution\n\nimport \"errors\"\n\ntype NameFinder interface {\n    FindName(id int) (string, error)\n}\n\nfunc LookupName(finder NameFinder, id int) (string, error) {\n    if id <= 0 || finder == nil {\n        return \"\", errors.New(\"invalid finder or id\")\n    }\n    name, err := finder.FindName(id)\n    if err != nil {\n        return \"\", err\n    }\n    return name, nil\n}\n",
+          "tests": "package solution\n\nimport \"testing\"\n\ntype fakeNameFinder struct {\n name string\n err error\n calls int\n lastID int\n}\n\nfunc (f *fakeNameFinder) FindName(id int) (string, error) {\n f.calls++\n f.lastID = id\n return f.name, f.err\n}\n\nfunc TestLookupNameExamples(t *testing.T) {\n finder := &fakeNameFinder{name: \"Ada\"}\n got, err := LookupName(finder, 42)\n if err != nil || got != \"Ada\" { t.Fatalf(\"LookupName = %q, %v; want Ada, nil\", got, err) }\n if finder.calls != 1 || finder.lastID != 42 { t.Errorf(\"calls = %d, id = %d; want 1, 42\", finder.calls, finder.lastID) }\n}\n"
+        },
+        {
+          "id": "person-name",
+          "title": "Реализация интерфейса Namer",
+          "difficulty": "Базовый",
+          "description": "Реализуйте метод Name() string с получателем Person (значение, не указатель), возвращающий поле First. После этого Person должен удовлетворять интерфейсу Namer из заготовки.",
+          "starter": "package solution\n\ntype Namer interface {\n    Name() string\n}\n\ntype Person struct {\n    First string\n}\n\n// Реализуйте метод Name для Person.\n",
+          "hint": "Метод с получателем-значением объявляется как func (p Person) Name() string.",
+          "solution": "package solution\n\ntype Namer interface {\n    Name() string\n}\n\ntype Person struct {\n    First string\n}\n\nfunc (p Person) Name() string {\n    return p.First\n}\n",
+          "tests": "package solution\n\nimport \"testing\"\n\nfunc TestPersonNameExample(t *testing.T) {\n    var n Namer = Person{First: \"Ada\"}\n    if got := n.Name(); got != \"Ada\" {\n        t.Fatalf(\"Name() = %q, want Ada\", got)\n    }\n}\n"
+        },
+        {
+          "id": "describe-value",
+          "title": "Тип динамического значения",
+          "difficulty": "Средний",
+          "description": "Реализуйте DescribeValue(v any) string через type switch: nil — \"nil\", string — \"string:\"+значение, int — \"int\", bool — \"bool\", все остальные типы — \"other\".",
+          "starter": "package solution\n\nfunc DescribeValue(v any) string {\n    // Используйте type switch.\n    return \"\"\n}\n",
+          "hint": "switch value := v.(type) различает динамический тип; ветка nil обрабатывается отдельно.",
+          "solution": "package solution\n\nfunc DescribeValue(v any) string {\n    switch value := v.(type) {\n    case nil:\n        return \"nil\"\n    case string:\n        return \"string:\" + value\n    case int:\n        return \"int\"\n    case bool:\n        return \"bool\"\n    default:\n        return \"other\"\n    }\n}\n",
+          "tests": "package solution\n\nimport \"testing\"\n\nfunc TestDescribeValueExample(t *testing.T) {\n    if got := DescribeValue(\"Go\"); got != \"string:Go\" {\n        t.Fatalf(\"DescribeValue(string) = %q, want string:Go\", got)\n    }\n}\n"
+        }
+      ]
     },
     {
       "id": "context",
@@ -1180,16 +1234,38 @@
           }
         ]
       },
-      "exercise": {
-        "id": "wait-ready",
-        "title": "Ожидание с отменой",
-        "difficulty": "Базовый",
-        "description": "Реализуйте WaitReady(ctx context.Context, ready <-chan struct{}) error. Контекст ctx гарантированно не nil. Ожидайте получение из ready (в том числе закрытие канала) или сигнал ctx.Done(). При получении из ready верните nil; при сигнале отмены верните точно ctx.Err(). Если ready равен nil, ожидайте отмену контекста. Если обе ветки готовы одновременно, допустим любой из этих двух результатов: приоритет не требуется. Не закрывайте каналы и не создавайте фоновых горутин. Вызов может ожидать бесконечно, если ни одно событие не наступает.",
-        "starter": "package solution\n\nimport \"context\"\n\nfunc WaitReady(ctx context.Context, ready <-chan struct{}) error {\n    // Ожидайте готовность или отмену.\n    return nil\n}\n",
-        "hint": "Используйте select с ветками case <-ready и case <-ctx.Done(). В первой верните nil, во второй ctx.Err(). При nil-канале соответствующая ветка select отключена.",
-        "solution": "package solution\n\nimport \"context\"\n\nfunc WaitReady(ctx context.Context, ready <-chan struct{}) error {\n    select {\n    case <-ready:\n        return nil\n    case <-ctx.Done():\n        return ctx.Err()\n    }\n}\n",
-        "tests": "package solution\n\nimport (\n \"context\"\n \"testing\"\n \"time\"\n)\n\nfunc awaitWaitReady(t *testing.T, result <-chan error) error {\n t.Helper()\n select {\n case err := <-result:\n  return err\n case <-time.After(3 * time.Second):\n  t.Fatal(\"WaitReady did not return after a signal\")\n  return nil\n }\n}\n\nfunc runWaitReady(ctx context.Context, ready <-chan struct{}) <-chan error {\n result := make(chan error, 1)\n go func() { result <- WaitReady(ctx, ready) }()\n return result\n}\n\nfunc TestWaitReadyExamples(t *testing.T) {\n ready := make(chan struct{})\n close(ready)\n if err := awaitWaitReady(t, runWaitReady(context.Background(), ready)); err != nil { t.Errorf(\"closed ready: %v; want nil\", err) }\n ctx, cancel := context.WithCancel(context.Background())\n cancel()\n if err := awaitWaitReady(t, runWaitReady(ctx, nil)); err != context.Canceled { t.Errorf(\"canceled: %v; want context.Canceled\", err) }\n}\n"
-      }
+      "exercises": [
+        {
+          "id": "wait-ready",
+          "title": "Ожидание с отменой",
+          "difficulty": "Базовый",
+          "description": "Реализуйте WaitReady(ctx context.Context, ready <-chan struct{}) error. Контекст ctx гарантированно не nil. Ожидайте получение из ready (в том числе закрытие канала) или сигнал ctx.Done(). При получении из ready верните nil; при сигнале отмены верните точно ctx.Err(). Если ready равен nil, ожидайте отмену контекста. Если обе ветки готовы одновременно, допустим любой из этих двух результатов: приоритет не требуется. Не закрывайте каналы и не создавайте фоновых горутин. Вызов может ожидать бесконечно, если ни одно событие не наступает.",
+          "starter": "package solution\n\nimport \"context\"\n\nfunc WaitReady(ctx context.Context, ready <-chan struct{}) error {\n    // Ожидайте готовность или отмену.\n    return nil\n}\n",
+          "hint": "Используйте select с ветками case <-ready и case <-ctx.Done(). В первой верните nil, во второй ctx.Err(). При nil-канале соответствующая ветка select отключена.",
+          "solution": "package solution\n\nimport \"context\"\n\nfunc WaitReady(ctx context.Context, ready <-chan struct{}) error {\n    select {\n    case <-ready:\n        return nil\n    case <-ctx.Done():\n        return ctx.Err()\n    }\n}\n",
+          "tests": "package solution\n\nimport (\n \"context\"\n \"testing\"\n \"time\"\n)\n\nfunc awaitWaitReady(t *testing.T, result <-chan error) error {\n t.Helper()\n select {\n case err := <-result:\n  return err\n case <-time.After(3 * time.Second):\n  t.Fatal(\"WaitReady did not return after a signal\")\n  return nil\n }\n}\n\nfunc runWaitReady(ctx context.Context, ready <-chan struct{}) <-chan error {\n result := make(chan error, 1)\n go func() { result <- WaitReady(ctx, ready) }()\n return result\n}\n\nfunc TestWaitReadyExamples(t *testing.T) {\n ready := make(chan struct{})\n close(ready)\n if err := awaitWaitReady(t, runWaitReady(context.Background(), ready)); err != nil { t.Errorf(\"closed ready: %v; want nil\", err) }\n ctx, cancel := context.WithCancel(context.Background())\n cancel()\n if err := awaitWaitReady(t, runWaitReady(ctx, nil)); err != context.Canceled { t.Errorf(\"canceled: %v; want context.Canceled\", err) }\n}\n"
+        },
+        {
+          "id": "is-context-cancelled",
+          "title": "Проверка отмены контекста",
+          "difficulty": "Базовый",
+          "description": "Реализуйте IsCancelled(ctx context.Context) bool: верните true, если контекст уже отменён или срок истёк. Контекст гарантированно не nil.",
+          "starter": "package solution\n\nimport \"context\"\n\nfunc IsCancelled(ctx context.Context) bool {\n    // Проверьте Err контекста.\n    return false\n}\n",
+          "hint": "ctx.Err() возвращает nil для активного контекста и ненулевую ошибку после отмены.",
+          "solution": "package solution\n\nimport \"context\"\n\nfunc IsCancelled(ctx context.Context) bool {\n    return ctx.Err() != nil\n}\n",
+          "tests": "package solution\n\nimport (\n    \"context\"\n    \"testing\"\n)\n\nfunc TestIsCancelledExample(t *testing.T) {\n    ctx, cancel := context.WithCancel(context.Background())\n    cancel()\n    if !IsCancelled(ctx) {\n        t.Fatal(\"cancelled context reported active\")\n    }\n}\n"
+        },
+        {
+          "id": "wait-any-ready",
+          "title": "Ожидание любого из двух сигналов",
+          "difficulty": "Средний",
+          "description": "Реализуйте WaitAny(ctx context.Context, first, second <-chan struct{}) error. Если сработал любой готовый канал, верните nil. Если первым сработал ctx.Done(), верните точно ctx.Err(). Nil-каналы допустимы и просто никогда не срабатывают.",
+          "starter": "package solution\n\nimport \"context\"\n\nfunc WaitAny(ctx context.Context, first, second <-chan struct{}) error {\n    // Выберите из трёх случаев.\n    return nil\n}\n",
+          "hint": "Один select с тремя case: оба канала готовности возвращают nil, ctx.Done возвращает ctx.Err().",
+          "solution": "package solution\n\nimport \"context\"\n\nfunc WaitAny(ctx context.Context, first, second <-chan struct{}) error {\n    select {\n    case <-first:\n        return nil\n    case <-second:\n        return nil\n    case <-ctx.Done():\n        return ctx.Err()\n    }\n}\n",
+          "tests": "package solution\n\nimport (\n    \"context\"\n    \"testing\"\n    \"time\"\n)\n\nfunc TestWaitAnyExample(t *testing.T) {\n    ready := make(chan struct{}, 1)\n    ready <- struct{}{}\n    ctx, cancel := context.WithTimeout(context.Background(), time.Second)\n    defer cancel()\n    if err := WaitAny(ctx, nil, ready); err != nil {\n        t.Fatalf(\"WaitAny error = %v, want nil\", err)\n    }\n}\n"
+        }
+      ]
     },
     {
       "id": "variables",
@@ -1421,16 +1497,38 @@
           }
         ]
       },
-      "exercise": {
-        "id": "normalize-limit",
-        "title": "Нормализация лимита списка",
-        "difficulty": "Базовый",
-        "description": "Реализуйте NormalizeLimit(limit int) (int, error) для учебного API. Если limit равен 0, верните 20 и nil. Если limit от 1 до 100 включительно, верните исходное значение и nil. Для любых остальных значений верните 0 и ненулевую ошибку. Текст ошибки не проверяется.",
-        "starter": "package solution\n\nfunc NormalizeLimit(limit int) (int, error) {\n    // Реализуйте правило обработки лимита.\n    return 0, nil\n}\n",
-        "hint": "Сначала обработайте значения вне диапазона 0..100, вернув ошибку через errors.New. Затем замените 0 значением по умолчанию 20; остальные допустимые значения возвращайте без изменения. Не забудьте импортировать errors.",
-        "solution": "package solution\n\nimport \"errors\"\n\nfunc NormalizeLimit(limit int) (int, error) {\n    const defaultLimit = 20\n    const maxLimit = 100\n    if limit < 0 || limit > maxLimit {\n        return 0, errors.New(\"invalid limit\")\n    }\n    if limit == 0 {\n        return defaultLimit, nil\n    }\n    return limit, nil\n}\n",
-        "tests": "package solution\n\nimport \"testing\"\n\nfunc TestNormalizeLimitExamples(t *testing.T) {\n for _, tc := range []struct{ input, want int }{{0, 20}, {35, 35}} {\n  got, err := NormalizeLimit(tc.input)\n  if err != nil || got != tc.want {\n   t.Errorf(\"NormalizeLimit(%d) = %d, %v; want %d, nil\", tc.input, got, err, tc.want)\n  }\n }\n got, err := NormalizeLimit(-1)\n if got != 0 || err == nil { t.Errorf(\"NormalizeLimit(-1) = %d, %v; want 0 and error\", got, err) }\n}\n"
-      }
+      "exercises": [
+        {
+          "id": "normalize-limit",
+          "title": "Нормализация лимита списка",
+          "difficulty": "Базовый",
+          "description": "Реализуйте NormalizeLimit(limit int) (int, error) для учебного API. Если limit равен 0, верните 20 и nil. Если limit от 1 до 100 включительно, верните исходное значение и nil. Для любых остальных значений верните 0 и ненулевую ошибку. Текст ошибки не проверяется.",
+          "starter": "package solution\n\nfunc NormalizeLimit(limit int) (int, error) {\n    // Реализуйте правило обработки лимита.\n    return 0, nil\n}\n",
+          "hint": "Сначала обработайте значения вне диапазона 0..100, вернув ошибку через errors.New. Затем замените 0 значением по умолчанию 20; остальные допустимые значения возвращайте без изменения. Не забудьте импортировать errors.",
+          "solution": "package solution\n\nimport \"errors\"\n\nfunc NormalizeLimit(limit int) (int, error) {\n    const defaultLimit = 20\n    const maxLimit = 100\n    if limit < 0 || limit > maxLimit {\n        return 0, errors.New(\"invalid limit\")\n    }\n    if limit == 0 {\n        return defaultLimit, nil\n    }\n    return limit, nil\n}\n",
+          "tests": "package solution\n\nimport \"testing\"\n\nfunc TestNormalizeLimitExamples(t *testing.T) {\n for _, tc := range []struct{ input, want int }{{0, 20}, {35, 35}} {\n  got, err := NormalizeLimit(tc.input)\n  if err != nil || got != tc.want {\n   t.Errorf(\"NormalizeLimit(%d) = %d, %v; want %d, nil\", tc.input, got, err, tc.want)\n  }\n }\n got, err := NormalizeLimit(-1)\n if got != 0 || err == nil { t.Errorf(\"NormalizeLimit(-1) = %d, %v; want 0 and error\", got, err) }\n}\n"
+        },
+        {
+          "id": "next-id",
+          "title": "Следующий идентификатор",
+          "difficulty": "Базовый",
+          "description": "Реализуйте NextID(current int) int: верните current + 1. Считайте вход уже проверенным вызывающим кодом.",
+          "starter": "package solution\n\nfunc NextID(current int) int {\n    // Верните следующее значение.\n    return current\n}\n",
+          "hint": "Новая переменная не нужна: верните выражение current + 1.",
+          "solution": "package solution\n\nfunc NextID(current int) int {\n    return current + 1\n}\n",
+          "tests": "package solution\n\nimport \"testing\"\n\nfunc TestNextIDExample(t *testing.T) {\n    if got := NextID(41); got != 42 {\n        t.Fatalf(\"NextID(41) = %d, want 42\", got)\n    }\n}\n"
+        },
+        {
+          "id": "safe-int32",
+          "title": "Безопасное преобразование в int32",
+          "difficulty": "Средний",
+          "description": "Реализуйте SafeInt32(v int64) (int32, bool). Если v помещается в int32, верните int32(v) и true. Иначе верните 0 и false, не выполняя молчаливое переполнение преобразования.",
+          "starter": "package solution\n\nfunc SafeInt32(v int64) (int32, bool) {\n    // Проверьте границы до преобразования.\n    return 0, false\n}\n",
+          "hint": "Сравните v с наименьшим и наибольшим значениями int32, записанными числами -2147483648 и 2147483647.",
+          "solution": "package solution\n\nfunc SafeInt32(v int64) (int32, bool) {\n    if v < -2147483648 || v > 2147483647 {\n        return 0, false\n    }\n    return int32(v), true\n}\n",
+          "tests": "package solution\n\nimport \"testing\"\n\nfunc TestSafeInt32Example(t *testing.T) {\n    got, ok := SafeInt32(123)\n    if !ok || got != 123 {\n        t.Fatalf(\"SafeInt32(123) = %d, %t; want 123, true\", got, ok)\n    }\n}\n"
+        }
+      ]
     },
     {
       "id": "control-flow",
@@ -1667,16 +1765,38 @@
           }
         ]
       },
-      "exercise": {
-        "id": "first-invalid-limit",
-        "title": "Первый неверный лимит",
-        "difficulty": "Базовый",
-        "description": "Реализуйте FirstInvalidLimit(limits []int) int. Допустимые элементы — целые числа от 1 до 100 включительно. Верните индекс первого элемента вне этого диапазона. Если неверных элементов нет, в том числе для nil и пустого среза, верните -1. Не изменяйте входной срез. В отличие от предыдущего упражнения, здесь 0 недопустим: это отдельный контракт.",
-        "starter": "package solution\n\nfunc FirstInvalidLimit(limits []int) int {\n    // Найдите индекс первого неверного значения.\n    return -1\n}\n",
-        "hint": "Используйте for i, limit := range limits. Если limit < 1 || limit > 100, сразу верните i. После цикла верните -1.",
-        "solution": "package solution\n\nfunc FirstInvalidLimit(limits []int) int {\n    for i, limit := range limits {\n        if limit < 1 || limit > 100 {\n            return i\n        }\n    }\n    return -1\n}\n",
-        "tests": "package solution\n\nimport \"testing\"\n\nfunc TestFirstInvalidLimitExamples(t *testing.T) {\n for _, tc := range []struct { limits []int; want int }{\n  {[]int{5, 0, 120}, 1},\n  {[]int{1, 50, 100}, -1},\n } {\n  if got := FirstInvalidLimit(tc.limits); got != tc.want {\n   t.Errorf(\"FirstInvalidLimit(%v) = %d; want %d\", tc.limits, got, tc.want)\n  }\n }\n}\n"
-      }
+      "exercises": [
+        {
+          "id": "first-invalid-limit",
+          "title": "Первый неверный лимит",
+          "difficulty": "Базовый",
+          "description": "Реализуйте FirstInvalidLimit(limits []int) int. Допустимые элементы — целые числа от 1 до 100 включительно. Верните индекс первого элемента вне этого диапазона. Если неверных элементов нет, в том числе для nil и пустого среза, верните -1. Не изменяйте входной срез. В отличие от предыдущего упражнения, здесь 0 недопустим: это отдельный контракт.",
+          "starter": "package solution\n\nfunc FirstInvalidLimit(limits []int) int {\n    // Найдите индекс первого неверного значения.\n    return -1\n}\n",
+          "hint": "Используйте for i, limit := range limits. Если limit < 1 || limit > 100, сразу верните i. После цикла верните -1.",
+          "solution": "package solution\n\nfunc FirstInvalidLimit(limits []int) int {\n    for i, limit := range limits {\n        if limit < 1 || limit > 100 {\n            return i\n        }\n    }\n    return -1\n}\n",
+          "tests": "package solution\n\nimport \"testing\"\n\nfunc TestFirstInvalidLimitExamples(t *testing.T) {\n for _, tc := range []struct { limits []int; want int }{\n  {[]int{5, 0, 120}, 1},\n  {[]int{1, 50, 100}, -1},\n } {\n  if got := FirstInvalidLimit(tc.limits); got != tc.want {\n   t.Errorf(\"FirstInvalidLimit(%v) = %d; want %d\", tc.limits, got, tc.want)\n  }\n }\n}\n"
+        },
+        {
+          "id": "grade-by-score",
+          "title": "Оценка по баллам",
+          "difficulty": "Базовый",
+          "description": "Реализуйте GradeByScore(score int) string с помощью switch: 90–100 — \"A\", 75–89 — \"B\", 60–74 — \"C\", 0–59 — \"F\". Значения вне диапазона 0–100 возвращайте как \"invalid\".",
+          "starter": "package solution\n\nfunc GradeByScore(score int) string {\n    // Выберите ветку по диапазонам.\n    return \"\"\n}\n",
+          "hint": "Проверьте недопустимый диапазон первой веткой, остальные условия записывайте по убыванию порога.",
+          "solution": "package solution\n\nfunc GradeByScore(score int) string {\n    switch {\n    case score < 0 || score > 100:\n        return \"invalid\"\n    case score >= 90:\n        return \"A\"\n    case score >= 75:\n        return \"B\"\n    case score >= 60:\n        return \"C\"\n    default:\n        return \"F\"\n    }\n}\n",
+          "tests": "package solution\n\nimport \"testing\"\n\nfunc TestGradeByScoreExamples(t *testing.T) {\n    if got := GradeByScore(95); got != \"A\" {\n        t.Fatalf(\"GradeByScore(95) = %q, want A\", got)\n    }\n}\n"
+        },
+        {
+          "id": "first-even",
+          "title": "Первое чётное число",
+          "difficulty": "Базовый",
+          "description": "Реализуйте FirstEven(nums []int) (int, bool): верните первое чётное число и true. Если чётных чисел нет, верните 0 и false. Остаток от деления на 2 у отрицательных чисел в Go может быть -1 — учитывайте это, проверяя именно n%2 == 0.",
+          "starter": "package solution\n\nfunc FirstEven(nums []int) (int, bool) {\n    // Найдите первое значение с остатком 0.\n    return 0, false\n}\n",
+          "hint": "Идите по range, при первом nums[i]%2 == 0 сразу верните значение и true.",
+          "solution": "package solution\n\nfunc FirstEven(nums []int) (int, bool) {\n    for _, n := range nums {\n        if n%2 == 0 {\n            return n, true\n        }\n    }\n    return 0, false\n}\n",
+          "tests": "package solution\n\nimport \"testing\"\n\nfunc TestFirstEvenExample(t *testing.T) {\n    got, ok := FirstEven([]int{1, 3, 4, 6})\n    if !ok || got != 4 {\n        t.Fatalf(\"FirstEven = %d, %t; want 4, true\", got, ok)\n    }\n}\n"
+        }
+      ]
     },
     {
       "id": "maps",
@@ -1932,16 +2052,38 @@
           }
         ]
       },
-      "exercise": {
-        "id": "count-names",
-        "title": "Подсчёт имён событий",
-        "difficulty": "Базовый",
-        "description": "Реализуйте CountNames(names []string) map[string]int. Подсчитайте число вхождений каждой непустой строки и верните новую не-nil map. Пустую строку \"\" пропускайте; строки, состоящие из пробелов, не являются пустыми. Сравнение точное и чувствительно к регистру: не меняйте регистр, пробелы или Unicode. Для nil, пустого среза или среза только из пустых строк верните пустую не-nil map. Не изменяйте входной срез.",
-        "starter": "package solution\n\nfunc CountNames(names []string) map[string]int {\n    // Подсчитайте непустые имена.\n    return nil\n}\n",
-        "hint": "Создайте результат через make(map[string]int). Обойдите names с range, пропуская только name == \"\". Увеличивайте result[name] для остальных строк.",
-        "solution": "package solution\n\nfunc CountNames(names []string) map[string]int {\n    result := make(map[string]int)\n    for _, name := range names {\n        if name == \"\" {\n            continue\n        }\n        result[name]++\n    }\n    return result\n}\n",
-        "tests": "package solution\n\nimport (\n \"reflect\"\n \"testing\"\n)\n\nfunc TestCountNamesExamples(t *testing.T) {\n got := CountNames([]string{\"go\", \"sql\", \"go\", \"\"})\n want := map[string]int{\"go\": 2, \"sql\": 1}\n if !reflect.DeepEqual(got, want) { t.Errorf(\"CountNames = %v; want %v\", got, want) }\n}\n"
-      }
+      "exercises": [
+        {
+          "id": "count-names",
+          "title": "Подсчёт имён событий",
+          "difficulty": "Базовый",
+          "description": "Реализуйте CountNames(names []string) map[string]int. Подсчитайте число вхождений каждой непустой строки и верните новую не-nil map. Пустую строку \"\" пропускайте; строки, состоящие из пробелов, не являются пустыми. Сравнение точное и чувствительно к регистру: не меняйте регистр, пробелы или Unicode. Для nil, пустого среза или среза только из пустых строк верните пустую не-nil map. Не изменяйте входной срез.",
+          "starter": "package solution\n\nfunc CountNames(names []string) map[string]int {\n    // Подсчитайте непустые имена.\n    return nil\n}\n",
+          "hint": "Создайте результат через make(map[string]int). Обойдите names с range, пропуская только name == \"\". Увеличивайте result[name] для остальных строк.",
+          "solution": "package solution\n\nfunc CountNames(names []string) map[string]int {\n    result := make(map[string]int)\n    for _, name := range names {\n        if name == \"\" {\n            continue\n        }\n        result[name]++\n    }\n    return result\n}\n",
+          "tests": "package solution\n\nimport (\n \"reflect\"\n \"testing\"\n)\n\nfunc TestCountNamesExamples(t *testing.T) {\n got := CountNames([]string{\"go\", \"sql\", \"go\", \"\"})\n want := map[string]int{\"go\": 2, \"sql\": 1}\n if !reflect.DeepEqual(got, want) { t.Errorf(\"CountNames = %v; want %v\", got, want) }\n}\n"
+        },
+        {
+          "id": "has-key",
+          "title": "Проверка ключа через comma-ok",
+          "difficulty": "Базовый",
+          "description": "Реализуйте HasKey(scores map[string]int, key string) bool. Верните true только если ключ действительно присутствует. Отсутствие ключа и присутствующий ключ с нулевым значением должны различаться.",
+          "starter": "package solution\n\nfunc HasKey(scores map[string]int, key string) bool {\n    // Используйте чтение с двумя результатами.\n    return false\n}\n",
+          "hint": "Запишите _, ok := scores[key] и верните ok.",
+          "solution": "package solution\n\nfunc HasKey(scores map[string]int, key string) bool {\n    _, ok := scores[key]\n    return ok\n}\n",
+          "tests": "package solution\n\nimport \"testing\"\n\nfunc TestHasKeyExample(t *testing.T) {\n    if !HasKey(map[string]int{\"Ada\": 0}, \"Ada\") {\n        t.Fatal(\"present zero-valued key was reported missing\")\n    }\n}\n"
+        },
+        {
+          "id": "add-score",
+          "title": "Добавление очков в map",
+          "difficulty": "Базовый",
+          "description": "Реализуйте AddScore(scores map[string]int, name string, delta int) map[string]int. Если scores равен nil, создайте новую map. Прибавьте delta к текущему значению name (отсутствующий ключ считайте 0) и верните map.",
+          "starter": "package solution\n\nfunc AddScore(scores map[string]int, name string, delta int) map[string]int {\n    // Создайте map при необходимости и обновите ключ.\n    return scores\n}\n",
+          "hint": "Проверьте scores == nil и сделайте make(map[string]int). Затем scores[name] += delta.",
+          "solution": "package solution\n\nfunc AddScore(scores map[string]int, name string, delta int) map[string]int {\n    if scores == nil {\n        scores = make(map[string]int)\n    }\n    scores[name] += delta\n    return scores\n}\n",
+          "tests": "package solution\n\nimport \"testing\"\n\nfunc TestAddScoreExample(t *testing.T) {\n    got := AddScore(nil, \"Ada\", 3)\n    if got[\"Ada\"] != 3 {\n        t.Fatalf(\"AddScore(nil) = %v, want Ada=3\", got)\n    }\n}\n"
+        }
+      ]
     },
     {
       "id": "strings",
@@ -2183,16 +2325,38 @@
           }
         ]
       },
-      "exercise": {
-        "id": "limit-label",
-        "title": "Ограничение подписи по рунам",
-        "difficulty": "Базовый",
-        "description": "Реализуйте LimitLabel(text string, maxRunes int) (string, error). Если maxRunes отрицателен или вся входная строка text не является корректным UTF-8, верните пустую строку и ненулевую ошибку. Проверяйте весь вход даже при maxRunes == 0 и даже если некорректные байты находятся после отрезаемого префикса. Иначе верните первые не более maxRunes рун без изменения их байтов и nil; если рун меньше лимита, верните всю строку. Нулевой лимит даёт пустую строку. Не выполняйте нормализацию, не удаляйте пробелы; ограничение рун не гарантирует сохранность видимых символов. Текст ошибки не проверяется.",
-        "starter": "package solution\n\nfunc LimitLabel(text string, maxRunes int) (string, error) {\n    // Проверьте вход и верните префикс на границе рун.\n    return \"\", nil\n}\n",
-        "hint": "Проверьте maxRunes и utf8.ValidString(text) до усечения. Обходите строку через range: его индекс указывает границу руны. Когда уже просмотрено maxRunes рун, верните text[:index]. Если цикл завершился раньше, верните text целиком.",
-        "solution": "package solution\n\nimport (\n    \"errors\"\n    \"unicode/utf8\"\n)\n\nfunc LimitLabel(text string, maxRunes int) (string, error) {\n    if maxRunes < 0 || !utf8.ValidString(text) {\n        return \"\", errors.New(\"invalid label or limit\")\n    }\n    count := 0\n    for index := range text {\n        if count == maxRunes {\n            return text[:index], nil\n        }\n        count++\n    }\n    return text, nil\n}\n",
-        "tests": "package solution\n\nimport \"testing\"\n\nfunc TestLimitLabelExamples(t *testing.T) {\n for _, tc := range []struct { text string; limit int; want string }{\n  {\"Goёж\", 3, \"Goё\"}, {\"ёж\", 5, \"ёж\"}, {\"abc\", 0, \"\"},\n } {\n  got, err := LimitLabel(tc.text, tc.limit)\n  if err != nil || got != tc.want { t.Errorf(\"LimitLabel(%q, %d) = %q, %v; want %q, nil\", tc.text, tc.limit, got, err, tc.want) }\n }\n}\n"
-      }
+      "exercises": [
+        {
+          "id": "limit-label",
+          "title": "Ограничение подписи по рунам",
+          "difficulty": "Базовый",
+          "description": "Реализуйте LimitLabel(text string, maxRunes int) (string, error). Если maxRunes отрицателен или вся входная строка text не является корректным UTF-8, верните пустую строку и ненулевую ошибку. Проверяйте весь вход даже при maxRunes == 0 и даже если некорректные байты находятся после отрезаемого префикса. Иначе верните первые не более maxRunes рун без изменения их байтов и nil; если рун меньше лимита, верните всю строку. Нулевой лимит даёт пустую строку. Не выполняйте нормализацию, не удаляйте пробелы; ограничение рун не гарантирует сохранность видимых символов. Текст ошибки не проверяется.",
+          "starter": "package solution\n\nfunc LimitLabel(text string, maxRunes int) (string, error) {\n    // Проверьте вход и верните префикс на границе рун.\n    return \"\", nil\n}\n",
+          "hint": "Проверьте maxRunes и utf8.ValidString(text) до усечения. Обходите строку через range: его индекс указывает границу руны. Когда уже просмотрено maxRunes рун, верните text[:index]. Если цикл завершился раньше, верните text целиком.",
+          "solution": "package solution\n\nimport (\n    \"errors\"\n    \"unicode/utf8\"\n)\n\nfunc LimitLabel(text string, maxRunes int) (string, error) {\n    if maxRunes < 0 || !utf8.ValidString(text) {\n        return \"\", errors.New(\"invalid label or limit\")\n    }\n    count := 0\n    for index := range text {\n        if count == maxRunes {\n            return text[:index], nil\n        }\n        count++\n    }\n    return text, nil\n}\n",
+          "tests": "package solution\n\nimport \"testing\"\n\nfunc TestLimitLabelExamples(t *testing.T) {\n for _, tc := range []struct { text string; limit int; want string }{\n  {\"Goёж\", 3, \"Goё\"}, {\"ёж\", 5, \"ёж\"}, {\"abc\", 0, \"\"},\n } {\n  got, err := LimitLabel(tc.text, tc.limit)\n  if err != nil || got != tc.want { t.Errorf(\"LimitLabel(%q, %d) = %q, %v; want %q, nil\", tc.text, tc.limit, got, err, tc.want) }\n }\n}\n"
+        },
+        {
+          "id": "rune-count",
+          "title": "Число рун в строке",
+          "difficulty": "Базовый",
+          "description": "Реализуйте RuneCount(s string) int: верните количество рун (Unicode code points), а не байтов. Для некорректного UTF-8 стандартное поведение подсчёта рун допустимо.",
+          "starter": "package solution\n\nfunc RuneCount(s string) int {\n    // Посчитайте руны, а не байты.\n    return 0\n}\n",
+          "hint": "Используйте utf8.RuneCountInString из пакета unicode/utf8.",
+          "solution": "package solution\n\nimport \"unicode/utf8\"\n\nfunc RuneCount(s string) int {\n    return utf8.RuneCountInString(s)\n}\n",
+          "tests": "package solution\n\nimport \"testing\"\n\nfunc TestRuneCountExample(t *testing.T) {\n    if got := RuneCount(\"язык\"); got != 4 {\n        t.Fatalf(\"RuneCount = %d, want 4\", got)\n    }\n}\n"
+        },
+        {
+          "id": "upper-first",
+          "title": "Заглавная первая руна",
+          "difficulty": "Средний",
+          "description": "Реализуйте UpperFirst(s string) string. Пустую строку верните как есть. Первую руну преобразуйте через unicode.ToUpper, остальные руны не меняйте. Если первая последовательность байтов некорректна как UTF-8, верните исходную строку.",
+          "starter": "package solution\n\nfunc UpperFirst(s string) string {\n    // Декодируйте первую руну и проверьте ошибку utf8.DecodeRuneInString.\n    return s\n}\n",
+          "hint": "Сначала обработайте пустую строку. Затем декодируйте первую руну; при RufneError верните s, иначе соберите строку из ToUpper(r) и остатка.",
+          "solution": "package solution\n\nimport (\n    \"unicode\"\n    \"unicode/utf8\"\n)\n\nfunc UpperFirst(s string) string {\n    if s == \"\" {\n        return s\n    }\n    r, size := utf8.DecodeRuneInString(s)\n    if r == utf8.RuneError {\n        return s\n    }\n    return string(unicode.ToUpper(r)) + s[size:]\n}\n",
+          "tests": "package solution\n\nimport \"testing\"\n\nfunc TestUpperFirstExample(t *testing.T) {\n    if got := UpperFirst(\"язык\"); got != \"Язык\" {\n        t.Fatalf(\"UpperFirst = %q, want Язык\", got)\n    }\n}\n"
+        }
+      ]
     },
     {
       "id": "receivers",
@@ -2435,16 +2599,38 @@
           }
         ]
       },
-      "exercise": {
-        "id": "safe-counter",
-        "title": "Счётчик с проверкой границ",
-        "difficulty": "Базовый",
-        "description": "В заготовке объявлена структура Counter с неэкспортируемым полем value int. Реализуйте Value() int с получателем Counter и Add(delta int) error с получателем *Counter. Нулевое значение Counter готово к использованию и равно 0. Add принимает только неотрицательную прибавку. Если получатель nil, прибавка отрицательна или сложение превысит максимальный int текущей платформы, верните ненулевую ошибку и не меняйте счётчик. Иначе прибавьте delta и верните nil. Value возвращает текущее значение. Не меняйте объявление структуры. Текст ошибок не проверяется. Счётчик не обязан быть потокобезопасным.",
-        "starter": "package solution\n\ntype Counter struct {\n    value int\n}\n\nfunc (c Counter) Value() int {\n    // Верните текущее значение.\n    return 0\n}\n\nfunc (c *Counter) Add(delta int) error {\n    // Проверьте вход и переполнение до изменения значения.\n    return nil\n}\n",
-        "hint": "Проверьте nil и delta < 0 до доступа к полям. Максимальный int можно получить как int(^uint(0) >> 1). При неотрицательном текущем значении и delta проверьте delta > maxInt - c.value до сложения.",
-        "solution": "package solution\n\nimport \"errors\"\n\ntype Counter struct {\n    value int\n}\n\nfunc (c Counter) Value() int {\n    return c.value\n}\n\nfunc (c *Counter) Add(delta int) error {\n    if c == nil || delta < 0 {\n        return errors.New(\"invalid counter or delta\")\n    }\n    maxInt := int(^uint(0) >> 1)\n    if delta > maxInt-c.value {\n        return errors.New(\"counter overflow\")\n    }\n    c.value += delta\n    return nil\n}\n",
-        "tests": "package solution\n\nimport \"testing\"\n\nfunc TestCounterExamples(t *testing.T) {\n var c Counter\n if c.Value() != 0 { t.Fatalf(\"zero counter = %d; want 0\", c.Value()) }\n if err := c.Add(4); err != nil { t.Fatalf(\"Add(4): %v\", err) }\n if err := c.Add(3); err != nil { t.Fatalf(\"Add(3): %v\", err) }\n if c.Value() != 7 { t.Errorf(\"counter = %d; want 7\", c.Value()) }\n if err := c.Add(-1); err == nil { t.Error(\"Add(-1) must return an error\") }\n if c.Value() != 7 { t.Errorf(\"failed Add changed counter: %d\", c.Value()) }\n}\n"
-      }
+      "exercises": [
+        {
+          "id": "safe-counter",
+          "title": "Счётчик с проверкой границ",
+          "difficulty": "Базовый",
+          "description": "В заготовке объявлена структура Counter с неэкспортируемым полем value int. Реализуйте Value() int с получателем Counter и Add(delta int) error с получателем *Counter. Нулевое значение Counter готово к использованию и равно 0. Add принимает только неотрицательную прибавку. Если получатель nil, прибавка отрицательна или сложение превысит максимальный int текущей платформы, верните ненулевую ошибку и не меняйте счётчик. Иначе прибавьте delta и верните nil. Value возвращает текущее значение. Не меняйте объявление структуры. Текст ошибок не проверяется. Счётчик не обязан быть потокобезопасным.",
+          "starter": "package solution\n\ntype Counter struct {\n    value int\n}\n\nfunc (c Counter) Value() int {\n    // Верните текущее значение.\n    return 0\n}\n\nfunc (c *Counter) Add(delta int) error {\n    // Проверьте вход и переполнение до изменения значения.\n    return nil\n}\n",
+          "hint": "Проверьте nil и delta < 0 до доступа к полям. Максимальный int можно получить как int(^uint(0) >> 1). При неотрицательном текущем значении и delta проверьте delta > maxInt - c.value до сложения.",
+          "solution": "package solution\n\nimport \"errors\"\n\ntype Counter struct {\n    value int\n}\n\nfunc (c Counter) Value() int {\n    return c.value\n}\n\nfunc (c *Counter) Add(delta int) error {\n    if c == nil || delta < 0 {\n        return errors.New(\"invalid counter or delta\")\n    }\n    maxInt := int(^uint(0) >> 1)\n    if delta > maxInt-c.value {\n        return errors.New(\"counter overflow\")\n    }\n    c.value += delta\n    return nil\n}\n",
+          "tests": "package solution\n\nimport \"testing\"\n\nfunc TestCounterExamples(t *testing.T) {\n var c Counter\n if c.Value() != 0 { t.Fatalf(\"zero counter = %d; want 0\", c.Value()) }\n if err := c.Add(4); err != nil { t.Fatalf(\"Add(4): %v\", err) }\n if err := c.Add(3); err != nil { t.Fatalf(\"Add(3): %v\", err) }\n if c.Value() != 7 { t.Errorf(\"counter = %d; want 7\", c.Value()) }\n if err := c.Add(-1); err == nil { t.Error(\"Add(-1) must return an error\") }\n if c.Value() != 7 { t.Errorf(\"failed Add changed counter: %d\", c.Value()) }\n}\n"
+        },
+        {
+          "id": "rectangle-area",
+          "title": "Площадь прямоугольника",
+          "difficulty": "Базовый",
+          "description": "Реализуйте метод Area() int с получателем Rectangle (значение). Верните Width * Height как есть, без нормализации отрицательных значений.",
+          "starter": "package solution\n\ntype Rectangle struct {\n    Width int\n    Height int\n}\n\n// Реализуйте метод Area.\n",
+          "hint": "Объявите func (r Rectangle) Area() int и верните произведение полей.",
+          "solution": "package solution\n\ntype Rectangle struct {\n    Width int\n    Height int\n}\n\nfunc (r Rectangle) Area() int {\n    return r.Width * r.Height\n}\n",
+          "tests": "package solution\n\nimport \"testing\"\n\nfunc TestRectangleAreaExample(t *testing.T) {\n    if got := (Rectangle{Width: 3, Height: 4}).Area(); got != 12 {\n        t.Fatalf(\"Area = %d, want 12\", got)\n    }\n}\n"
+        },
+        {
+          "id": "wallet-deposit",
+          "title": "Кошелёк с пополнением",
+          "difficulty": "Средний",
+          "description": "Реализуйте методы Wallet: Deposit(amount int) bool с получателем *Wallet и Balance() int с получателем *Wallet. Deposit возвращает false и ничего не меняет при nil-получателе или amount <= 0. Иначе прибавляет amount и возвращает true. Balance у nil возвращает 0.",
+          "starter": "package solution\n\ntype Wallet struct {\n    balance int\n}\n\n// Реализуйте Deposit и Balance.\n",
+          "hint": "Оба метода удобно объявить с указательным получателем, но в Balance не забудьте проверку w == nil.",
+          "solution": "package solution\n\ntype Wallet struct {\n    balance int\n}\n\nfunc (w *Wallet) Deposit(amount int) bool {\n    if w == nil || amount <= 0 {\n        return false\n    }\n    w.balance += amount\n    return true\n}\n\nfunc (w *Wallet) Balance() int {\n    if w == nil {\n        return 0\n    }\n    return w.balance\n}\n",
+          "tests": "package solution\n\nimport \"testing\"\n\nfunc TestWalletDepositExample(t *testing.T) {\n    var w Wallet\n    if !w.Deposit(30) || w.Balance() != 30 {\n        t.Fatalf(\"after deposit balance = %d, want 30\", w.Balance())\n    }\n}\n"
+        }
+      ]
     },
     {
       "id": "embedding",
@@ -2684,16 +2870,38 @@
           }
         ]
       },
-      "exercise": {
-        "id": "audit-composition",
-        "title": "Формирование и запись события",
-        "difficulty": "Базовый",
-        "description": "В заготовке определены Labeler с методом Label, интерфейс Sink и структура AuditService, встраивающая Labeler и содержащая именованный Sink. Не изменяйте эти объявления. Реализуйте метод Record(event string) error с получателем *AuditService. При nil получателе, nil интерфейсе Sink или event == \"\" верните ненулевую ошибку и не вызывайте Sink. Пробелы не считайте пустой строкой. Иначе вызовите Sink.Write ровно один раз со строкой, полученной через Label(event), и верните результат Write без оборачивания. Типизированный nil-указатель внутри не-nil Sink в проверках не передаётся. Текст собственных ошибок не проверяется; потокобезопасность и гарантия доставки не требуются.",
-        "starter": "package solution\n\ntype Labeler struct {\n    Prefix string\n}\n\nfunc (l Labeler) Label(event string) string {\n    return l.Prefix + event\n}\n\ntype Sink interface {\n    Write(text string) error\n}\n\ntype AuditService struct {\n    Labeler\n    Sink Sink\n}\n\nfunc (s *AuditService) Record(event string) error {\n    // Проверьте аргументы и передайте метку в Sink.\n    return nil\n}\n",
-        "hint": "Проверьте s == nil до обращения к полям, затем s.Sink == nil и event == \"\". В остальных случаях верните s.Sink.Write(s.Label(event)); errors.New подходит для собственных ошибок.",
-        "solution": "package solution\n\nimport \"errors\"\n\ntype Labeler struct {\n    Prefix string\n}\n\nfunc (l Labeler) Label(event string) string {\n    return l.Prefix + event\n}\n\ntype Sink interface {\n    Write(text string) error\n}\n\ntype AuditService struct {\n    Labeler\n    Sink Sink\n}\n\nfunc (s *AuditService) Record(event string) error {\n    if s == nil || s.Sink == nil || event == \"\" {\n        return errors.New(\"invalid service, sink or event\")\n    }\n    return s.Sink.Write(s.Label(event))\n}\n",
-        "tests": "package solution\n\nimport \"testing\"\n\ntype fakeSink struct {\n calls int\n last string\n err error\n}\n\nfunc (s *fakeSink) Write(text string) error {\n s.calls++\n s.last = text\n return s.err\n}\n\nfunc TestAuditRecordExample(t *testing.T) {\n sink := &fakeSink{}\n service := AuditService{Labeler: Labeler{Prefix: \"audit: \"}, Sink: sink}\n if err := service.Record(\"login\"); err != nil { t.Fatalf(\"Record: %v\", err) }\n if sink.calls != 1 || sink.last != \"audit: login\" { t.Errorf(\"calls=%d, text=%q; want 1, audit: login\", sink.calls, sink.last) }\n}\n"
-      }
+      "exercises": [
+        {
+          "id": "audit-composition",
+          "title": "Формирование и запись события",
+          "difficulty": "Базовый",
+          "description": "В заготовке определены Labeler с методом Label, интерфейс Sink и структура AuditService, встраивающая Labeler и содержащая именованный Sink. Не изменяйте эти объявления. Реализуйте метод Record(event string) error с получателем *AuditService. При nil получателе, nil интерфейсе Sink или event == \"\" верните ненулевую ошибку и не вызывайте Sink. Пробелы не считайте пустой строкой. Иначе вызовите Sink.Write ровно один раз со строкой, полученной через Label(event), и верните результат Write без оборачивания. Типизированный nil-указатель внутри не-nil Sink в проверках не передаётся. Текст собственных ошибок не проверяется; потокобезопасность и гарантия доставки не требуются.",
+          "starter": "package solution\n\ntype Labeler struct {\n    Prefix string\n}\n\nfunc (l Labeler) Label(event string) string {\n    return l.Prefix + event\n}\n\ntype Sink interface {\n    Write(text string) error\n}\n\ntype AuditService struct {\n    Labeler\n    Sink Sink\n}\n\nfunc (s *AuditService) Record(event string) error {\n    // Проверьте аргументы и передайте метку в Sink.\n    return nil\n}\n",
+          "hint": "Проверьте s == nil до обращения к полям, затем s.Sink == nil и event == \"\". В остальных случаях верните s.Sink.Write(s.Label(event)); errors.New подходит для собственных ошибок.",
+          "solution": "package solution\n\nimport \"errors\"\n\ntype Labeler struct {\n    Prefix string\n}\n\nfunc (l Labeler) Label(event string) string {\n    return l.Prefix + event\n}\n\ntype Sink interface {\n    Write(text string) error\n}\n\ntype AuditService struct {\n    Labeler\n    Sink Sink\n}\n\nfunc (s *AuditService) Record(event string) error {\n    if s == nil || s.Sink == nil || event == \"\" {\n        return errors.New(\"invalid service, sink or event\")\n    }\n    return s.Sink.Write(s.Label(event))\n}\n",
+          "tests": "package solution\n\nimport \"testing\"\n\ntype fakeSink struct {\n calls int\n last string\n err error\n}\n\nfunc (s *fakeSink) Write(text string) error {\n s.calls++\n s.last = text\n return s.err\n}\n\nfunc TestAuditRecordExample(t *testing.T) {\n sink := &fakeSink{}\n service := AuditService{Labeler: Labeler{Prefix: \"audit: \"}, Sink: sink}\n if err := service.Record(\"login\"); err != nil { t.Fatalf(\"Record: %v\", err) }\n if sink.calls != 1 || sink.last != \"audit: login\" { t.Errorf(\"calls=%d, text=%q; want 1, audit: login\", sink.calls, sink.last) }\n}\n"
+        },
+        {
+          "id": "service-log",
+          "title": "Продвижение метода встроенного Logger",
+          "difficulty": "Базовый",
+          "description": "Реализуйте метод Log(msg string) string для Logger с получателем-значением: верните Prefix + msg. Затем реализуйте ServiceLog(s Service, msg string) string, вызвав продвинутый метод как s.Log(msg), а не обращаясь к полю Prefix напрямую.",
+          "starter": "package solution\n\ntype Logger struct {\n    Prefix string\n}\n\ntype Service struct {\n    Logger\n}\n\nfunc ServiceLog(s Service, msg string) string {\n    // Реализуйте Log и вызов через Service.\n    return \"\"\n}\n",
+          "hint": "Сначала метод на Logger. В ServiceLog встроенный Logger даёт метод Log прямо на Service.",
+          "solution": "package solution\n\ntype Logger struct {\n    Prefix string\n}\n\nfunc (l Logger) Log(msg string) string {\n    return l.Prefix + msg\n}\n\ntype Service struct {\n    Logger\n}\n\nfunc ServiceLog(s Service, msg string) string {\n    return s.Log(msg)\n}\n",
+          "tests": "package solution\n\nimport \"testing\"\n\nfunc TestServiceLogExample(t *testing.T) {\n    s := Service{Logger: Logger{Prefix: \"[app] \"}}\n    if got := ServiceLog(s, \"started\"); got != \"[app] started\" {\n        t.Fatalf(\"ServiceLog = %q, want [app] started\", got)\n    }\n}\n"
+        },
+        {
+          "id": "holder-name",
+          "title": "Nil встроенного указателя",
+          "difficulty": "Средний",
+          "description": "Реализуйте метод DisplayName() string с получателем *Person: при nil-получателе верните \"unknown\", иначе поле Name. Реализуйте HolderName(h Holder) string, вызвав продвинутый метод h.DisplayName().",
+          "starter": "package solution\n\ntype Person struct {\n    Name string\n}\n\ntype Holder struct {\n    *Person\n}\n\nfunc HolderName(h Holder) string {\n    // Вызовите продвинутый метод.\n    return \"\"\n}\n",
+          "hint": "Метод на *Person должен сам проверять p == nil: продвижение при встраивании nil-указателя всё равно вызовет метод с nil-получателем.",
+          "solution": "package solution\n\ntype Person struct {\n    Name string\n}\n\nfunc (p *Person) DisplayName() string {\n    if p == nil {\n        return \"unknown\"\n    }\n    return p.Name\n}\n\ntype Holder struct {\n    *Person\n}\n\nfunc HolderName(h Holder) string {\n    return h.DisplayName()\n}\n",
+          "tests": "package solution\n\nimport \"testing\"\n\nfunc TestHolderNameExample(t *testing.T) {\n    h := Holder{Person: &Person{Name: \"Ada\"}}\n    if got := HolderName(h); got != \"Ada\" {\n        t.Fatalf(\"HolderName = %q, want Ada\", got)\n    }\n}\n"
+        }
+      ]
     },
     {
       "id": "channels",
@@ -2950,16 +3158,38 @@
           }
         ]
       },
-      "exercise": {
-        "id": "collect-channel",
-        "title": "Сбор значений из канала",
-        "difficulty": "Базовый",
-        "description": "Реализуйте CollectValues(ctx context.Context, input <-chan int) ([]int, error). ctx гарантированно не nil. Получайте значения input в порядке получения до закрытия канала или отмены ctx. После закрытия и получения всех ранее отправленных значений верните собранный срез и nil. При сигнале ctx.Done() верните уже полученные значения и точно ctx.Err(). В обоих случаях возвращаемый срез должен быть не-nil, в том числе если значений нет. Не закрывайте input и не создавайте горутины. Если input равен nil, ожидайте отмены. Когда одновременно готовы получение из input и отмена, допустим выбор любой готовой ветки на каждой итерации; поэтому при отмене результат может быть любым уже полученным префиксом. При отсутствии обоих событий функция может ожидать бесконечно.",
-        "starter": "package solution\n\nimport \"context\"\n\nfunc CollectValues(ctx context.Context, input <-chan int) ([]int, error) {\n    // Получайте данные до закрытия канала или отмены контекста.\n    return nil, nil\n}\n",
-        "hint": "Создайте result := make([]int, 0). В цикле используйте select: при value, ok := <-input верните result, nil, если !ok, иначе добавьте value; при <-ctx.Done() верните result, ctx.Err().",
-        "solution": "package solution\n\nimport \"context\"\n\nfunc CollectValues(ctx context.Context, input <-chan int) ([]int, error) {\n    result := make([]int, 0)\n    for {\n        select {\n        case value, ok := <-input:\n            if !ok {\n                return result, nil\n            }\n            result = append(result, value)\n        case <-ctx.Done():\n            return result, ctx.Err()\n        }\n    }\n}\n",
-        "tests": "package solution\n\nimport (\n \"context\"\n \"reflect\"\n \"testing\"\n \"time\"\n)\n\ntype collectResult struct {\n values []int\n err error\n}\n\nfunc runCollect(ctx context.Context, input <-chan int) <-chan collectResult {\n result := make(chan collectResult, 1)\n go func() { values, err := CollectValues(ctx, input); result <- collectResult{values, err} }()\n return result\n}\n\nfunc awaitCollect(t *testing.T, result <-chan collectResult) collectResult {\n t.Helper()\n select {\n case got := <-result:\n  return got\n case <-time.After(3 * time.Second):\n  t.Fatal(\"CollectValues did not return after a signal\")\n  return collectResult{}\n }\n}\n\nfunc TestCollectValuesExamples(t *testing.T) {\n input := make(chan int, 2)\n input <- 4\n input <- 0\n close(input)\n got := awaitCollect(t, runCollect(context.Background(), input))\n if got.err != nil || !reflect.DeepEqual(got.values, []int{4, 0}) { t.Errorf(\"CollectValues = %v, %v; want [4 0], nil\", got.values, got.err) }\n}\n"
-      }
+      "exercises": [
+        {
+          "id": "collect-channel",
+          "title": "Сбор значений из канала",
+          "difficulty": "Базовый",
+          "description": "Реализуйте CollectValues(ctx context.Context, input <-chan int) ([]int, error). ctx гарантированно не nil. Получайте значения input в порядке получения до закрытия канала или отмены ctx. После закрытия и получения всех ранее отправленных значений верните собранный срез и nil. При сигнале ctx.Done() верните уже полученные значения и точно ctx.Err(). В обоих случаях возвращаемый срез должен быть не-nil, в том числе если значений нет. Не закрывайте input и не создавайте горутины. Если input равен nil, ожидайте отмены. Когда одновременно готовы получение из input и отмена, допустим выбор любой готовой ветки на каждой итерации; поэтому при отмене результат может быть любым уже полученным префиксом. При отсутствии обоих событий функция может ожидать бесконечно.",
+          "starter": "package solution\n\nimport \"context\"\n\nfunc CollectValues(ctx context.Context, input <-chan int) ([]int, error) {\n    // Получайте данные до закрытия канала или отмены контекста.\n    return nil, nil\n}\n",
+          "hint": "Создайте result := make([]int, 0). В цикле используйте select: при value, ok := <-input верните result, nil, если !ok, иначе добавьте value; при <-ctx.Done() верните result, ctx.Err().",
+          "solution": "package solution\n\nimport \"context\"\n\nfunc CollectValues(ctx context.Context, input <-chan int) ([]int, error) {\n    result := make([]int, 0)\n    for {\n        select {\n        case value, ok := <-input:\n            if !ok {\n                return result, nil\n            }\n            result = append(result, value)\n        case <-ctx.Done():\n            return result, ctx.Err()\n        }\n    }\n}\n",
+          "tests": "package solution\n\nimport (\n \"context\"\n \"reflect\"\n \"testing\"\n \"time\"\n)\n\ntype collectResult struct {\n values []int\n err error\n}\n\nfunc runCollect(ctx context.Context, input <-chan int) <-chan collectResult {\n result := make(chan collectResult, 1)\n go func() { values, err := CollectValues(ctx, input); result <- collectResult{values, err} }()\n return result\n}\n\nfunc awaitCollect(t *testing.T, result <-chan collectResult) collectResult {\n t.Helper()\n select {\n case got := <-result:\n  return got\n case <-time.After(3 * time.Second):\n  t.Fatal(\"CollectValues did not return after a signal\")\n  return collectResult{}\n }\n}\n\nfunc TestCollectValuesExamples(t *testing.T) {\n input := make(chan int, 2)\n input <- 4\n input <- 0\n close(input)\n got := awaitCollect(t, runCollect(context.Background(), input))\n if got.err != nil || !reflect.DeepEqual(got.values, []int{4, 0}) { t.Errorf(\"CollectValues = %v, %v; want [4 0], nil\", got.values, got.err) }\n}\n"
+        },
+        {
+          "id": "first-channel-value",
+          "title": "Первое значение канала",
+          "difficulty": "Базовый",
+          "description": "Реализуйте FirstValue(ch <-chan int) (int, bool). Если в канале есть значение, верните его и true. Если канал закрыт и пуст, верните 0 и false. Канал гарантированно не nil.",
+          "starter": "package solution\n\nfunc FirstValue(ch <-chan int) (int, bool) {\n    // Получите значение вместе с признаком ok.\n    return 0, false\n}\n",
+          "hint": "value, ok := <-ch различает отправленное значение и закрытие пустого канала.",
+          "solution": "package solution\n\nfunc FirstValue(ch <-chan int) (int, bool) {\n    value, ok := <-ch\n    return value, ok\n}\n",
+          "tests": "package solution\n\nimport \"testing\"\n\nfunc TestFirstValueExample(t *testing.T) {\n    ch := make(chan int, 1)\n    ch <- 42\n    value, ok := FirstValue(ch)\n    if !ok || value != 42 {\n        t.Fatalf(\"FirstValue = %d, %t; want 42, true\", value, ok)\n    }\n}\n"
+        },
+        {
+          "id": "send-or-done",
+          "title": "Отправка или отмена",
+          "difficulty": "Средний",
+          "description": "Реализуйте SendOrDone(ctx context.Context, ch chan<- int, v int) bool. Попытайтесь отправить v: при успешной отправке верните true, при отмене контекста — false. Не закрывайте канал.",
+          "starter": "package solution\n\nimport \"context\"\n\nfunc SendOrDone(ctx context.Context, ch chan<- int, v int) bool {\n    // Выберите между отправкой и отменой.\n    return false\n}\n",
+          "hint": "В select ветка ch <- v возвращает true, ветка <-ctx.Done() — false.",
+          "solution": "package solution\n\nimport \"context\"\n\nfunc SendOrDone(ctx context.Context, ch chan<- int, v int) bool {\n    select {\n    case ch <- v:\n        return true\n    case <-ctx.Done():\n        return false\n    }\n}\n",
+          "tests": "package solution\n\nimport (\n    \"context\"\n    \"testing\"\n)\n\nfunc TestSendOrDoneExample(t *testing.T) {\n    ch := make(chan int, 1)\n    if !SendOrDone(context.Background(), ch, 7) {\n        t.Fatal(\"send was not accepted\")\n    }\n    if got := <-ch; got != 7 {\n        t.Fatalf(\"sent %d, want 7\", got)\n    }\n}\n"
+        }
+      ]
     },
     {
       "id": "mutex",
@@ -3206,16 +3436,38 @@
           }
         ]
       },
-      "exercise": {
-        "id": "event-counter",
-        "title": "Конкурентный счётчик событий",
-        "difficulty": "Средний",
-        "description": "В заготовке определён EventCounter с mutex и map счётчиков. Не изменяйте объявление структуры. Реализуйте Add(key string), Count(key string) int и Snapshot() map[string]int с получателями *EventCounter. Нулевое значение EventCounter готово к работе. Add увеличивает количество данного ключа на 1; любая строка, включая пустую, является допустимым ключом. Count возвращает текущий счётчик или 0 для отсутствующего ключа. Snapshot возвращает новую не-nil map с согласованной копией всех пар; изменение результата не должно менять счётчик, и последующие изменения счётчика не должны менять ранее выданный снимок. Одновременные вызовы всех методов должны быть безопасны. Предполагается, что количество событий не переполнит int; nil-получатель не передаётся. Не копируйте структуру после использования mutex.",
-        "starter": "package solution\n\nimport \"sync\"\n\ntype EventCounter struct {\n    mu sync.Mutex\n    counts map[string]int\n}\n\nfunc (c *EventCounter) Add(key string) {\n    // Обновите счётчик под блокировкой.\n}\n\nfunc (c *EventCounter) Count(key string) int {\n    // Прочитайте счётчик под той же блокировкой.\n    return 0\n}\n\nfunc (c *EventCounter) Snapshot() map[string]int {\n    // Создайте независимую map под блокировкой.\n    return nil\n}\n",
-        "hint": "Защищайте все обращения к c.counts через c.mu. В Add создайте map при nil до записи. В Snapshot создайте новую map и скопируйте пары, пока блокировка удерживается. После Lock используйте defer Unlock.",
-        "solution": "package solution\n\nimport \"sync\"\n\ntype EventCounter struct {\n    mu sync.Mutex\n    counts map[string]int\n}\n\nfunc (c *EventCounter) Add(key string) {\n    c.mu.Lock()\n    defer c.mu.Unlock()\n    if c.counts == nil {\n        c.counts = make(map[string]int)\n    }\n    c.counts[key]++\n}\n\nfunc (c *EventCounter) Count(key string) int {\n    c.mu.Lock()\n    defer c.mu.Unlock()\n    return c.counts[key]\n}\n\nfunc (c *EventCounter) Snapshot() map[string]int {\n    c.mu.Lock()\n    defer c.mu.Unlock()\n    result := make(map[string]int, len(c.counts))\n    for key, count := range c.counts {\n        result[key] = count\n    }\n    return result\n}\n",
-        "tests": "package solution\n\nimport \"testing\"\n\nfunc TestEventCounterExamples(t *testing.T) {\n var counter EventCounter\n if got := counter.Count(\"login\"); got != 0 { t.Fatalf(\"initial count = %d; want 0\", got) }\n counter.Add(\"login\")\n counter.Add(\"logout\")\n counter.Add(\"login\")\n if got := counter.Count(\"login\"); got != 2 { t.Errorf(\"login = %d; want 2\", got) }\n snapshot := counter.Snapshot()\n if snapshot[\"login\"] != 2 || snapshot[\"logout\"] != 1 { t.Errorf(\"snapshot = %v; want login=2, logout=1\", snapshot) }\n}\n"
-      }
+      "exercises": [
+        {
+          "id": "event-counter",
+          "title": "Конкурентный счётчик событий",
+          "difficulty": "Средний",
+          "description": "В заготовке определён EventCounter с mutex и map счётчиков. Не изменяйте объявление структуры. Реализуйте Add(key string), Count(key string) int и Snapshot() map[string]int с получателями *EventCounter. Нулевое значение EventCounter готово к работе. Add увеличивает количество данного ключа на 1; любая строка, включая пустую, является допустимым ключом. Count возвращает текущий счётчик или 0 для отсутствующего ключа. Snapshot возвращает новую не-nil map с согласованной копией всех пар; изменение результата не должно менять счётчик, и последующие изменения счётчика не должны менять ранее выданный снимок. Одновременные вызовы всех методов должны быть безопасны. Предполагается, что количество событий не переполнит int; nil-получатель не передаётся. Не копируйте структуру после использования mutex.",
+          "starter": "package solution\n\nimport \"sync\"\n\ntype EventCounter struct {\n    mu sync.Mutex\n    counts map[string]int\n}\n\nfunc (c *EventCounter) Add(key string) {\n    // Обновите счётчик под блокировкой.\n}\n\nfunc (c *EventCounter) Count(key string) int {\n    // Прочитайте счётчик под той же блокировкой.\n    return 0\n}\n\nfunc (c *EventCounter) Snapshot() map[string]int {\n    // Создайте независимую map под блокировкой.\n    return nil\n}\n",
+          "hint": "Защищайте все обращения к c.counts через c.mu. В Add создайте map при nil до записи. В Snapshot создайте новую map и скопируйте пары, пока блокировка удерживается. После Lock используйте defer Unlock.",
+          "solution": "package solution\n\nimport \"sync\"\n\ntype EventCounter struct {\n    mu sync.Mutex\n    counts map[string]int\n}\n\nfunc (c *EventCounter) Add(key string) {\n    c.mu.Lock()\n    defer c.mu.Unlock()\n    if c.counts == nil {\n        c.counts = make(map[string]int)\n    }\n    c.counts[key]++\n}\n\nfunc (c *EventCounter) Count(key string) int {\n    c.mu.Lock()\n    defer c.mu.Unlock()\n    return c.counts[key]\n}\n\nfunc (c *EventCounter) Snapshot() map[string]int {\n    c.mu.Lock()\n    defer c.mu.Unlock()\n    result := make(map[string]int, len(c.counts))\n    for key, count := range c.counts {\n        result[key] = count\n    }\n    return result\n}\n",
+          "tests": "package solution\n\nimport \"testing\"\n\nfunc TestEventCounterExamples(t *testing.T) {\n var counter EventCounter\n if got := counter.Count(\"login\"); got != 0 { t.Fatalf(\"initial count = %d; want 0\", got) }\n counter.Add(\"login\")\n counter.Add(\"logout\")\n counter.Add(\"login\")\n if got := counter.Count(\"login\"); got != 2 { t.Errorf(\"login = %d; want 2\", got) }\n snapshot := counter.Snapshot()\n if snapshot[\"login\"] != 2 || snapshot[\"logout\"] != 1 { t.Errorf(\"snapshot = %v; want login=2, logout=1\", snapshot) }\n}\n"
+        },
+        {
+          "id": "locked-counter",
+          "title": "Счётчик под mutex",
+          "difficulty": "Базовый",
+          "description": "Реализуйте Inc() и Value() int для LockedCounter с получателями *LockedCounter. Оба метода должны защищать value одним mutex из заготовки.",
+          "starter": "package solution\n\nimport \"sync\"\n\ntype LockedCounter struct {\n    mu sync.Mutex\n    value int\n}\n\n// Реализуйте Inc и Value.\n",
+          "hint": "В каждом методе возьмите mu.Lock() и отложите Unlock().",
+          "solution": "package solution\n\nimport \"sync\"\n\ntype LockedCounter struct {\n    mu sync.Mutex\n    value int\n}\n\nfunc (c *LockedCounter) Inc() {\n    c.mu.Lock()\n    defer c.mu.Unlock()\n    c.value++\n}\n\nfunc (c *LockedCounter) Value() int {\n    c.mu.Lock()\n    defer c.mu.Unlock()\n    return c.value\n}\n",
+          "tests": "package solution\n\nimport \"testing\"\n\nfunc TestLockedCounterExample(t *testing.T) {\n    var c LockedCounter\n    c.Inc(); c.Inc()\n    if got := c.Value(); got != 2 {\n        t.Fatalf(\"Value = %d, want 2\", got)\n    }\n}\n"
+        },
+        {
+          "id": "safe-list-snapshot",
+          "title": "Безопасный список со снимком",
+          "difficulty": "Средний",
+          "description": "Реализуйте Append(s string), Snapshot() []string и Len() int для SafeList с получателями *SafeList. Snapshot обязан вернуть новую не-nil копию элементов под тем же mutex.",
+          "starter": "package solution\n\nimport \"sync\"\n\ntype SafeList struct {\n    mu sync.Mutex\n    items []string\n}\n\n// Реализуйте Append, Snapshot и Len.\n",
+          "hint": "Append добавляет под блокировкой. Snapshot создаёт копию через make и append под блокировкой, чтобы вызывающий не держал общий backing array.",
+          "solution": "package solution\n\nimport \"sync\"\n\ntype SafeList struct {\n    mu sync.Mutex\n    items []string\n}\n\nfunc (l *SafeList) Append(s string) {\n    l.mu.Lock()\n    defer l.mu.Unlock()\n    l.items = append(l.items, s)\n}\n\nfunc (l *SafeList) Snapshot() []string {\n    l.mu.Lock()\n    defer l.mu.Unlock()\n    out := make([]string, len(l.items))\n    copy(out, l.items)\n    return out\n}\n\nfunc (l *SafeList) Len() int {\n    l.mu.Lock()\n    defer l.mu.Unlock()\n    return len(l.items)\n}\n",
+          "tests": "package solution\n\nimport \"testing\"\n\nfunc TestSafeListExample(t *testing.T) {\n    var l SafeList\n    l.Append(\"go\")\n    if got := l.Snapshot(); len(got) != 1 || got[0] != \"go\" {\n        t.Fatalf(\"Snapshot = %v, want [go]\", got)\n    }\n}\n"
+        }
+      ]
     },
     {
       "id": "errors",
@@ -3463,16 +3715,38 @@
           }
         ]
       },
-      "exercise": {
-        "id": "wrap-store-error",
-        "title": "Обработка ошибки хранилища",
-        "difficulty": "Базовый",
-        "description": "В заготовке определены ошибки ErrInvalidID и ErrMissingStore и интерфейс NameStore. Реализуйте LoadName(store NameStore, id int) (string, error). Сначала для id <= 0 верните пустое имя и ошибку, распознаваемую через errors.Is(err, ErrInvalidID), не вызывая хранилище. Затем для nil интерфейса store верните пустое имя и ошибку, распознаваемую через errors.Is(err, ErrMissingStore). Иначе вызовите store.FindName(id) ровно один раз. При ошибке верните пустое имя и новую обёртку через fmt.Errorf с %w, сохранив причину для errors.Is и errors.As. При успехе верните имя без изменений и nil, включая пустую строку. Типизированный nil внутри не-nil интерфейса не передаётся. Текст ошибок не проверяется.",
-        "starter": "package solution\n\nimport \"errors\"\n\nvar ErrInvalidID = errors.New(\"invalid id\")\nvar ErrMissingStore = errors.New(\"missing store\")\n\ntype NameStore interface {\n    FindName(id int) (string, error)\n}\n\nfunc LoadName(store NameStore, id int) (string, error) {\n    // Проверьте вход и сохраните причину ошибки зависимости.\n    return \"\", nil\n}\n",
-        "hint": "Проверьте id до store. Получите name, err из store.FindName(id). При err != nil верните пустую строку и fmt.Errorf(\"find name: %w\", err), импортировав fmt.",
-        "solution": "package solution\n\nimport (\n    \"errors\"\n    \"fmt\"\n)\n\nvar ErrInvalidID = errors.New(\"invalid id\")\nvar ErrMissingStore = errors.New(\"missing store\")\n\ntype NameStore interface {\n    FindName(id int) (string, error)\n}\n\nfunc LoadName(store NameStore, id int) (string, error) {\n    if id <= 0 {\n        return \"\", ErrInvalidID\n    }\n    if store == nil {\n        return \"\", ErrMissingStore\n    }\n    name, err := store.FindName(id)\n    if err != nil {\n        return \"\", fmt.Errorf(\"find name: %w\", err)\n    }\n    return name, nil\n}\n",
-        "tests": "package solution\n\nimport \"testing\"\n\ntype fakeStore struct {\n name string\n err error\n calls int\n lastID int\n}\n\nfunc (s *fakeStore) FindName(id int) (string, error) {\n s.calls++\n s.lastID = id\n return s.name, s.err\n}\n\nfunc TestLoadNameExamples(t *testing.T) {\n store := &fakeStore{name: \"Ada\"}\n got, err := LoadName(store, 7)\n if err != nil || got != \"Ada\" { t.Fatalf(\"LoadName = %q, %v; want Ada, nil\", got, err) }\n if store.calls != 1 || store.lastID != 7 { t.Errorf(\"calls=%d, id=%d; want 1, 7\", store.calls, store.lastID) }\n}\n"
-      }
+      "exercises": [
+        {
+          "id": "wrap-store-error",
+          "title": "Обработка ошибки хранилища",
+          "difficulty": "Базовый",
+          "description": "В заготовке определены ошибки ErrInvalidID и ErrMissingStore и интерфейс NameStore. Реализуйте LoadName(store NameStore, id int) (string, error). Сначала для id <= 0 верните пустое имя и ошибку, распознаваемую через errors.Is(err, ErrInvalidID), не вызывая хранилище. Затем для nil интерфейса store верните пустое имя и ошибку, распознаваемую через errors.Is(err, ErrMissingStore). Иначе вызовите store.FindName(id) ровно один раз. При ошибке верните пустое имя и новую обёртку через fmt.Errorf с %w, сохранив причину для errors.Is и errors.As. При успехе верните имя без изменений и nil, включая пустую строку. Типизированный nil внутри не-nil интерфейса не передаётся. Текст ошибок не проверяется.",
+          "starter": "package solution\n\nimport \"errors\"\n\nvar ErrInvalidID = errors.New(\"invalid id\")\nvar ErrMissingStore = errors.New(\"missing store\")\n\ntype NameStore interface {\n    FindName(id int) (string, error)\n}\n\nfunc LoadName(store NameStore, id int) (string, error) {\n    // Проверьте вход и сохраните причину ошибки зависимости.\n    return \"\", nil\n}\n",
+          "hint": "Проверьте id до store. Получите name, err из store.FindName(id). При err != nil верните пустую строку и fmt.Errorf(\"find name: %w\", err), импортировав fmt.",
+          "solution": "package solution\n\nimport (\n    \"errors\"\n    \"fmt\"\n)\n\nvar ErrInvalidID = errors.New(\"invalid id\")\nvar ErrMissingStore = errors.New(\"missing store\")\n\ntype NameStore interface {\n    FindName(id int) (string, error)\n}\n\nfunc LoadName(store NameStore, id int) (string, error) {\n    if id <= 0 {\n        return \"\", ErrInvalidID\n    }\n    if store == nil {\n        return \"\", ErrMissingStore\n    }\n    name, err := store.FindName(id)\n    if err != nil {\n        return \"\", fmt.Errorf(\"find name: %w\", err)\n    }\n    return name, nil\n}\n",
+          "tests": "package solution\n\nimport \"testing\"\n\ntype fakeStore struct {\n name string\n err error\n calls int\n lastID int\n}\n\nfunc (s *fakeStore) FindName(id int) (string, error) {\n s.calls++\n s.lastID = id\n return s.name, s.err\n}\n\nfunc TestLoadNameExamples(t *testing.T) {\n store := &fakeStore{name: \"Ada\"}\n got, err := LoadName(store, 7)\n if err != nil || got != \"Ada\" { t.Fatalf(\"LoadName = %q, %v; want Ada, nil\", got, err) }\n if store.calls != 1 || store.lastID != 7 { t.Errorf(\"calls=%d, id=%d; want 1, 7\", store.calls, store.lastID) }\n}\n"
+        },
+        {
+          "id": "divide-or-error",
+          "title": "Деление с ошибкой вместо panic",
+          "difficulty": "Базовый",
+          "description": "Реализуйте Divide(a, b int) (int, error). При b == 0 верните 0 и ненулевую ошибку (через errors.New), не выполняя деление. Иначе верните a / b и nil.",
+          "starter": "package solution\n\nfunc Divide(a, b int) (int, error) {\n    // Проверьте делитель до деления.\n    return 0, nil\n}\n",
+          "hint": "Добавьте импорт errors и раннюю проверку b == 0.",
+          "solution": "package solution\n\nimport \"errors\"\n\nfunc Divide(a, b int) (int, error) {\n    if b == 0 {\n        return 0, errors.New(\"division by zero\")\n    }\n    return a / b, nil\n}\n",
+          "tests": "package solution\n\nimport \"testing\"\n\nfunc TestDivideExample(t *testing.T) {\n    got, err := Divide(10, 2)\n    if err != nil || got != 5 {\n        t.Fatalf(\"Divide(10, 2) = %d, %v; want 5, nil\", got, err)\n    }\n}\n"
+        },
+        {
+          "id": "is-not-found",
+          "title": "Распознавание ошибки через errors.Is",
+          "difficulty": "Средний",
+          "description": "В заготовке объявлена sentinel-ошибка ErrNotFound. Реализуйте IsNotFound(err error) bool: верните true, если err или причина внутри обёртки распознаётся как ErrNotFound через errors.Is. Для nil и других ошибок верните false.",
+          "starter": "package solution\n\nimport \"errors\"\n\nvar ErrNotFound = errors.New(\"not found\")\n\nfunc IsNotFound(err error) bool {\n    // Проверьте цепочку причин.\n    return false\n}\n",
+          "hint": "errors.Is уже возвращает false для nil, поэтому просто передайте ему err и ErrNotFound.",
+          "solution": "package solution\n\nimport \"errors\"\n\nvar ErrNotFound = errors.New(\"not found\")\n\nfunc IsNotFound(err error) bool {\n    return errors.Is(err, ErrNotFound)\n}\n",
+          "tests": "package solution\n\nimport (\n    \"fmt\"\n    \"testing\"\n)\n\nfunc TestIsNotFoundExample(t *testing.T) {\n    err := fmt.Errorf(\"load user: %w\", ErrNotFound)\n    if !IsNotFound(err) {\n        t.Fatal(\"wrapped ErrNotFound was not recognized\")\n    }\n}\n"
+        }
+      ]
     },
     {
       "id": "http-handlers",
@@ -3715,16 +3989,38 @@
           }
         ]
       },
-      "exercise": {
-        "id": "http-health",
-        "title": "Обработчик проверки состояния",
-        "difficulty": "Базовый",
-        "description": "Реализуйте HealthHandler(w http.ResponseWriter, r *http.Request). Для GET верните статус 200, Content-Type: text/plain; charset=utf-8, Content-Length: 3 и тело из трёх байтов \"ok\\n\". Для HEAD верните тот же статус и те же два заголовка, но не записывайте тело. Для всех остальных методов верните статус 405 и заголовок Allow, содержащий ровно GET и HEAD (порядок не важен). Тело ответа 405 не проверяется. Обработчик не проверяет путь или query: выбор маршрута — ответственность вызывающего кода. Запрос и ResponseWriter гарантированно не nil. Не открывайте сетевые соединения и не создавайте сервер.",
-        "starter": "package solution\n\nimport \"net/http\"\n\nfunc HealthHandler(w http.ResponseWriter, r *http.Request) {\n    // Сформируйте ответ согласно контракту.\n}\n",
-        "hint": "Для неподдерживаемого метода задайте Allow до http.Error или WriteHeader. Для GET и HEAD установите оба заголовка, отправьте 200, а тело запишите только для GET. После отправки заголовков ошибку записи уже нельзя преобразовать в другой статус.",
-        "solution": "package solution\n\nimport (\n    \"io\"\n    \"net/http\"\n)\n\nfunc HealthHandler(w http.ResponseWriter, r *http.Request) {\n    if r.Method != http.MethodGet && r.Method != http.MethodHead {\n        w.Header().Set(\"Allow\", \"GET, HEAD\")\n        http.Error(w, \"method not allowed\", http.StatusMethodNotAllowed)\n        return\n    }\n    w.Header().Set(\"Content-Type\", \"text/plain; charset=utf-8\")\n    w.Header().Set(\"Content-Length\", \"3\")\n    w.WriteHeader(http.StatusOK)\n    if r.Method == http.MethodGet {\n        if _, err := io.WriteString(w, \"ok\\n\"); err != nil {\n            return\n        }\n    }\n}\n",
-        "tests": "package solution\n\nimport (\n \"io\"\n \"net/http\"\n \"net/http/httptest\"\n \"testing\"\n)\n\nfunc TestHealthHandlerGet(t *testing.T) {\n recorder := httptest.NewRecorder()\n request := httptest.NewRequest(http.MethodGet, \"http://example.test/health\", nil)\n HealthHandler(recorder, request)\n response := recorder.Result()\n defer response.Body.Close()\n body, err := io.ReadAll(response.Body)\n if err != nil { t.Fatalf(\"read body: %v\", err) }\n if response.StatusCode != http.StatusOK || string(body) != \"ok\\n\" { t.Errorf(\"GET = %d, %q; want 200, ok\\\\n\", response.StatusCode, body) }\n if got := response.Header.Get(\"Content-Type\"); got != \"text/plain; charset=utf-8\" { t.Errorf(\"Content-Type = %q\", got) }\n if got := response.Header.Get(\"Content-Length\"); got != \"3\" { t.Errorf(\"Content-Length = %q; want 3\", got) }\n}\n"
-      }
+      "exercises": [
+        {
+          "id": "http-health",
+          "title": "Обработчик проверки состояния",
+          "difficulty": "Базовый",
+          "description": "Реализуйте HealthHandler(w http.ResponseWriter, r *http.Request). Для GET верните статус 200, Content-Type: text/plain; charset=utf-8, Content-Length: 3 и тело из трёх байтов \"ok\\n\". Для HEAD верните тот же статус и те же два заголовка, но не записывайте тело. Для всех остальных методов верните статус 405 и заголовок Allow, содержащий ровно GET и HEAD (порядок не важен). Тело ответа 405 не проверяется. Обработчик не проверяет путь или query: выбор маршрута — ответственность вызывающего кода. Запрос и ResponseWriter гарантированно не nil. Не открывайте сетевые соединения и не создавайте сервер.",
+          "starter": "package solution\n\nimport \"net/http\"\n\nfunc HealthHandler(w http.ResponseWriter, r *http.Request) {\n    // Сформируйте ответ согласно контракту.\n}\n",
+          "hint": "Для неподдерживаемого метода задайте Allow до http.Error или WriteHeader. Для GET и HEAD установите оба заголовка, отправьте 200, а тело запишите только для GET. После отправки заголовков ошибку записи уже нельзя преобразовать в другой статус.",
+          "solution": "package solution\n\nimport (\n    \"io\"\n    \"net/http\"\n)\n\nfunc HealthHandler(w http.ResponseWriter, r *http.Request) {\n    if r.Method != http.MethodGet && r.Method != http.MethodHead {\n        w.Header().Set(\"Allow\", \"GET, HEAD\")\n        http.Error(w, \"method not allowed\", http.StatusMethodNotAllowed)\n        return\n    }\n    w.Header().Set(\"Content-Type\", \"text/plain; charset=utf-8\")\n    w.Header().Set(\"Content-Length\", \"3\")\n    w.WriteHeader(http.StatusOK)\n    if r.Method == http.MethodGet {\n        if _, err := io.WriteString(w, \"ok\\n\"); err != nil {\n            return\n        }\n    }\n}\n",
+          "tests": "package solution\n\nimport (\n \"io\"\n \"net/http\"\n \"net/http/httptest\"\n \"testing\"\n)\n\nfunc TestHealthHandlerGet(t *testing.T) {\n recorder := httptest.NewRecorder()\n request := httptest.NewRequest(http.MethodGet, \"http://example.test/health\", nil)\n HealthHandler(recorder, request)\n response := recorder.Result()\n defer response.Body.Close()\n body, err := io.ReadAll(response.Body)\n if err != nil { t.Fatalf(\"read body: %v\", err) }\n if response.StatusCode != http.StatusOK || string(body) != \"ok\\n\" { t.Errorf(\"GET = %d, %q; want 200, ok\\\\n\", response.StatusCode, body) }\n if got := response.Header.Get(\"Content-Type\"); got != \"text/plain; charset=utf-8\" { t.Errorf(\"Content-Type = %q\", got) }\n if got := response.Header.Get(\"Content-Length\"); got != \"3\" { t.Errorf(\"Content-Length = %q; want 3\", got) }\n}\n"
+        },
+        {
+          "id": "echo-method-handler",
+          "title": "Эхо метода запроса",
+          "difficulty": "Базовый",
+          "description": "Реализуйте EchoMethodHandler(w http.ResponseWriter, r *http.Request). Для GET запишите статус 200 и тело из метода запроса (GET). Для остальных методов верните 405 и заголовок Allow: GET. Запись тела для 405 не проверяется.",
+          "starter": "package solution\n\nimport \"net/http\"\n\nfunc EchoMethodHandler(w http.ResponseWriter, r *http.Request) {\n    // Ответьте по контракту.\n}\n",
+          "hint": "Сначала проверьте метод и Allow до записи статуса. Для GET тело — r.Method.",
+          "solution": "package solution\n\nimport (\n    \"io\"\n    \"net/http\"\n)\n\nfunc EchoMethodHandler(w http.ResponseWriter, r *http.Request) {\n    if r.Method != http.MethodGet {\n        w.Header().Set(\"Allow\", http.MethodGet)\n        http.Error(w, \"method not allowed\", http.StatusMethodNotAllowed)\n        return\n    }\n    w.WriteHeader(http.StatusOK)\n    _, _ = io.WriteString(w, r.Method)\n}\n",
+          "tests": "package solution\n\nimport (\n    \"io\"\n    \"net/http\"\n    \"net/http/httptest\"\n    \"testing\"\n)\n\nfunc TestEchoMethodExample(t *testing.T) {\n    rec := httptest.NewRecorder()\n    EchoMethodHandler(rec, httptest.NewRequest(http.MethodGet, \"http://example.test/\", nil))\n    body, _ := io.ReadAll(rec.Result().Body)\n    if rec.Code != http.StatusOK || string(body) != \"GET\" {\n        t.Fatalf(\"GET = %d, %q; want 200, GET\", rec.Code, body)\n    }\n}\n"
+        },
+        {
+          "id": "request-id-handler",
+          "title": "Ответ с идентификатором запроса",
+          "difficulty": "Базовый",
+          "description": "Реализуйте RequestIDHandler(w http.ResponseWriter, r *http.Request). Прочитайте входящий заголовок X-Request-Id; если он пустой, используйте \"unknown\". Установите тот же идентификатор в ответ, верните статус 200 и тело \"ok\". Метод не проверяйте.",
+          "starter": "package solution\n\nimport \"net/http\"\n\nfunc RequestIDHandler(w http.ResponseWriter, r *http.Request) {\n    // Установите заголовок до статуса.\n}\n",
+          "hint": "Заголовок ответа нужно задать до WriteHeader или первой записи тела.",
+          "solution": "package solution\n\nimport (\n    \"io\"\n    \"net/http\"\n)\n\nfunc RequestIDHandler(w http.ResponseWriter, r *http.Request) {\n    id := r.Header.Get(\"X-Request-Id\")\n    if id == \"\" {\n        id = \"unknown\"\n    }\n    w.Header().Set(\"X-Request-Id\", id)\n    w.WriteHeader(http.StatusOK)\n    _, _ = io.WriteString(w, \"ok\")\n}\n",
+          "tests": "package solution\n\nimport (\n    \"net/http\"\n    \"net/http/httptest\"\n    \"testing\"\n)\n\nfunc TestRequestIDExample(t *testing.T) {\n    rec := httptest.NewRecorder()\n    req := httptest.NewRequest(http.MethodGet, \"http://example.test/\", nil)\n    req.Header.Set(\"X-Request-Id\", \"req-1\")\n    RequestIDHandler(rec, req)\n    if rec.Code != http.StatusOK || rec.Header().Get(\"X-Request-Id\") != \"req-1\" {\n        t.Fatalf(\"response = %d, %q; want 200, req-1\", rec.Code, rec.Header().Get(\"X-Request-Id\"))\n    }\n}\n"
+        }
+      ]
     },
     {
       "id": "http-json",
@@ -3973,16 +4269,38 @@
           }
         ]
       },
-      "exercise": {
-        "id": "http-validate-tag",
-        "title": "Проверка JSON-тега",
-        "difficulty": "Средний",
-        "description": "Реализуйте ValidateTagHandler(w http.ResponseWriter, r *http.Request). Обрабатывайте только POST: остальные методы получают 405 и Allow: POST. Для POST примите Content-Type application/json, с необязательным charset=UTF-8 без учёта регистра; остальные синтаксически корректные параметры допустимы. Иначе верните 415. Затем прочитайте не более 1024 байтов тела через http.MaxBytesReader: превышение возвращает 413, другая ошибка чтения — 400. Проверяйте исходные байты на корректный UTF-8. Примите ровно один JSON-объект со строковым полем name; отклоняйте null вместо объекта или поля, отсутствующее поле, неизвестные поля, лишнее JSON-значение и мусор. Используйте поведение стандартного encoding/json: сопоставление полей может быть без учёта регистра, повторное поле может заменить предыдущее. Значение name должно содержать от 1 до 32 байтов, каждый — ASCII a–z, 0–9 или дефис; не изменяйте значение. При любом неверном JSON или имени верните 400. При успехе верните 200, Content-Type: application/json; charset=utf-8 и один JSON-объект только с полем name. Это обработчик валидации: ничего не сохраняйте и не открывайте сетевые соединения. Тела ответов об ошибке не проверяются, но внутренние ошибки чтения раскрывать нельзя. Запрос, его Body и ResponseWriter гарантированно не nil.",
-        "starter": "package solution\n\nimport \"net/http\"\n\nfunc ValidateTagHandler(w http.ResponseWriter, r *http.Request) {\n    // Проверьте метод, тип, ограниченный ввод и имя.\n}\n",
-        "hint": "Сначала проверьте метод и mime.ParseMediaType. Прочитайте тело через MaxBytesReader и io.ReadAll; errors.As помогает распознать *http.MaxBytesError. Для JSON используйте Decoder.DisallowUnknownFields и второй Decode до io.EOF. Проверьте поле name, затем сформируйте JSON-ответ.",
-        "solution": "package solution\n\nimport (\n    \"bytes\"\n    \"encoding/json\"\n    \"errors\"\n    \"io\"\n    \"mime\"\n    \"net/http\"\n    \"strings\"\n    \"unicode/utf8\"\n)\n\ntype tagRequestBody struct {\n    Name *string `json:\"name\"`\n}\n\nfunc ValidateTagHandler(w http.ResponseWriter, r *http.Request) {\n    if r.Method != http.MethodPost {\n        w.Header().Set(\"Allow\", \"POST\")\n        http.Error(w, \"method not allowed\", http.StatusMethodNotAllowed)\n        return\n    }\n    mediaType, params, err := mime.ParseMediaType(r.Header.Get(\"Content-Type\"))\n    charset, hasCharset := params[\"charset\"]\n    if err != nil || mediaType != \"application/json\" || (hasCharset && !strings.EqualFold(charset, \"utf-8\")) {\n        http.Error(w, \"unsupported media type\", http.StatusUnsupportedMediaType)\n        return\n    }\n    body := http.MaxBytesReader(w, r.Body, 1024)\n    defer body.Close()\n    raw, err := io.ReadAll(body)\n    if err != nil {\n        var limitErr *http.MaxBytesError\n        if errors.As(err, &limitErr) {\n            http.Error(w, \"body too large\", http.StatusRequestEntityTooLarge)\n        } else {\n            http.Error(w, \"invalid request\", http.StatusBadRequest)\n        }\n        return\n    }\n    if !utf8.Valid(raw) {\n        http.Error(w, \"invalid request\", http.StatusBadRequest)\n        return\n    }\n    decoder := json.NewDecoder(bytes.NewReader(raw))\n    decoder.DisallowUnknownFields()\n    var request *tagRequestBody\n    if err := decoder.Decode(&request); err != nil || request == nil || request.Name == nil {\n        http.Error(w, \"invalid request\", http.StatusBadRequest)\n        return\n    }\n    var extra any\n    if err := decoder.Decode(&extra); err != io.EOF {\n        http.Error(w, \"invalid request\", http.StatusBadRequest)\n        return\n    }\n    name := *request.Name\n    if len(name) < 1 || len(name) > 32 {\n        http.Error(w, \"invalid request\", http.StatusBadRequest)\n        return\n    }\n    for i := 0; i < len(name); i++ {\n        ch := name[i]\n        if !(ch >= 'a' && ch <= 'z') && !(ch >= '0' && ch <= '9') && ch != '-' {\n            http.Error(w, \"invalid request\", http.StatusBadRequest)\n            return\n        }\n    }\n    w.Header().Set(\"Content-Type\", \"application/json; charset=utf-8\")\n    w.WriteHeader(http.StatusOK)\n    if err := json.NewEncoder(w).Encode(struct {\n        Name string `json:\"name\"`\n    }{Name: name}); err != nil {\n        return\n    }\n}\n",
-        "tests": "package solution\n\nimport (\n \"encoding/json\"\n \"io\"\n \"net/http\"\n \"net/http/httptest\"\n \"strings\"\n \"testing\"\n)\n\nfunc tagRequest(method, body, contentType string) *http.Request {\n request := httptest.NewRequest(method, \"http://example.test/tags\", strings.NewReader(body))\n if contentType != \"\" { request.Header.Set(\"Content-Type\", contentType) }\n return request\n}\n\nfunc TestValidateTagExample(t *testing.T) {\n recorder := httptest.NewRecorder()\n ValidateTagHandler(recorder, tagRequest(http.MethodPost, `{\"name\":\"go-1\"}`, \"application/json\"))\n response := recorder.Result()\n defer response.Body.Close()\n if response.StatusCode != http.StatusOK { t.Fatalf(\"status = %d; want 200\", response.StatusCode) }\n if got := response.Header.Get(\"Content-Type\"); got != \"application/json; charset=utf-8\" { t.Errorf(\"Content-Type = %q\", got) }\n decoder := json.NewDecoder(response.Body)\n var got map[string]any\n if err := decoder.Decode(&got); err != nil || len(got) != 1 || got[\"name\"] != \"go-1\" { t.Errorf(\"body = %+v, %v; want only name go-1\", got, err) }\n var extra any\n if err := decoder.Decode(&extra); err != io.EOF { t.Errorf(\"response must contain exactly one JSON value, got %v\", err) }\n}\n"
-      }
+      "exercises": [
+        {
+          "id": "http-validate-tag",
+          "title": "Проверка JSON-тега",
+          "difficulty": "Средний",
+          "description": "Реализуйте ValidateTagHandler(w http.ResponseWriter, r *http.Request). Обрабатывайте только POST: остальные методы получают 405 и Allow: POST. Для POST примите Content-Type application/json, с необязательным charset=UTF-8 без учёта регистра; остальные синтаксически корректные параметры допустимы. Иначе верните 415. Затем прочитайте не более 1024 байтов тела через http.MaxBytesReader: превышение возвращает 413, другая ошибка чтения — 400. Проверяйте исходные байты на корректный UTF-8. Примите ровно один JSON-объект со строковым полем name; отклоняйте null вместо объекта или поля, отсутствующее поле, неизвестные поля, лишнее JSON-значение и мусор. Используйте поведение стандартного encoding/json: сопоставление полей может быть без учёта регистра, повторное поле может заменить предыдущее. Значение name должно содержать от 1 до 32 байтов, каждый — ASCII a–z, 0–9 или дефис; не изменяйте значение. При любом неверном JSON или имени верните 400. При успехе верните 200, Content-Type: application/json; charset=utf-8 и один JSON-объект только с полем name. Это обработчик валидации: ничего не сохраняйте и не открывайте сетевые соединения. Тела ответов об ошибке не проверяются, но внутренние ошибки чтения раскрывать нельзя. Запрос, его Body и ResponseWriter гарантированно не nil.",
+          "starter": "package solution\n\nimport \"net/http\"\n\nfunc ValidateTagHandler(w http.ResponseWriter, r *http.Request) {\n    // Проверьте метод, тип, ограниченный ввод и имя.\n}\n",
+          "hint": "Сначала проверьте метод и mime.ParseMediaType. Прочитайте тело через MaxBytesReader и io.ReadAll; errors.As помогает распознать *http.MaxBytesError. Для JSON используйте Decoder.DisallowUnknownFields и второй Decode до io.EOF. Проверьте поле name, затем сформируйте JSON-ответ.",
+          "solution": "package solution\n\nimport (\n    \"bytes\"\n    \"encoding/json\"\n    \"errors\"\n    \"io\"\n    \"mime\"\n    \"net/http\"\n    \"strings\"\n    \"unicode/utf8\"\n)\n\ntype tagRequestBody struct {\n    Name *string `json:\"name\"`\n}\n\nfunc ValidateTagHandler(w http.ResponseWriter, r *http.Request) {\n    if r.Method != http.MethodPost {\n        w.Header().Set(\"Allow\", \"POST\")\n        http.Error(w, \"method not allowed\", http.StatusMethodNotAllowed)\n        return\n    }\n    mediaType, params, err := mime.ParseMediaType(r.Header.Get(\"Content-Type\"))\n    charset, hasCharset := params[\"charset\"]\n    if err != nil || mediaType != \"application/json\" || (hasCharset && !strings.EqualFold(charset, \"utf-8\")) {\n        http.Error(w, \"unsupported media type\", http.StatusUnsupportedMediaType)\n        return\n    }\n    body := http.MaxBytesReader(w, r.Body, 1024)\n    defer body.Close()\n    raw, err := io.ReadAll(body)\n    if err != nil {\n        var limitErr *http.MaxBytesError\n        if errors.As(err, &limitErr) {\n            http.Error(w, \"body too large\", http.StatusRequestEntityTooLarge)\n        } else {\n            http.Error(w, \"invalid request\", http.StatusBadRequest)\n        }\n        return\n    }\n    if !utf8.Valid(raw) {\n        http.Error(w, \"invalid request\", http.StatusBadRequest)\n        return\n    }\n    decoder := json.NewDecoder(bytes.NewReader(raw))\n    decoder.DisallowUnknownFields()\n    var request *tagRequestBody\n    if err := decoder.Decode(&request); err != nil || request == nil || request.Name == nil {\n        http.Error(w, \"invalid request\", http.StatusBadRequest)\n        return\n    }\n    var extra any\n    if err := decoder.Decode(&extra); err != io.EOF {\n        http.Error(w, \"invalid request\", http.StatusBadRequest)\n        return\n    }\n    name := *request.Name\n    if len(name) < 1 || len(name) > 32 {\n        http.Error(w, \"invalid request\", http.StatusBadRequest)\n        return\n    }\n    for i := 0; i < len(name); i++ {\n        ch := name[i]\n        if !(ch >= 'a' && ch <= 'z') && !(ch >= '0' && ch <= '9') && ch != '-' {\n            http.Error(w, \"invalid request\", http.StatusBadRequest)\n            return\n        }\n    }\n    w.Header().Set(\"Content-Type\", \"application/json; charset=utf-8\")\n    w.WriteHeader(http.StatusOK)\n    if err := json.NewEncoder(w).Encode(struct {\n        Name string `json:\"name\"`\n    }{Name: name}); err != nil {\n        return\n    }\n}\n",
+          "tests": "package solution\n\nimport (\n \"encoding/json\"\n \"io\"\n \"net/http\"\n \"net/http/httptest\"\n \"strings\"\n \"testing\"\n)\n\nfunc tagRequest(method, body, contentType string) *http.Request {\n request := httptest.NewRequest(method, \"http://example.test/tags\", strings.NewReader(body))\n if contentType != \"\" { request.Header.Set(\"Content-Type\", contentType) }\n return request\n}\n\nfunc TestValidateTagExample(t *testing.T) {\n recorder := httptest.NewRecorder()\n ValidateTagHandler(recorder, tagRequest(http.MethodPost, `{\"name\":\"go-1\"}`, \"application/json\"))\n response := recorder.Result()\n defer response.Body.Close()\n if response.StatusCode != http.StatusOK { t.Fatalf(\"status = %d; want 200\", response.StatusCode) }\n if got := response.Header.Get(\"Content-Type\"); got != \"application/json; charset=utf-8\" { t.Errorf(\"Content-Type = %q\", got) }\n decoder := json.NewDecoder(response.Body)\n var got map[string]any\n if err := decoder.Decode(&got); err != nil || len(got) != 1 || got[\"name\"] != \"go-1\" { t.Errorf(\"body = %+v, %v; want only name go-1\", got, err) }\n var extra any\n if err := decoder.Decode(&extra); err != io.EOF { t.Errorf(\"response must contain exactly one JSON value, got %v\", err) }\n}\n"
+        },
+        {
+          "id": "query-name-handler",
+          "title": "Имя из query-параметра",
+          "difficulty": "Базовый",
+          "description": "Реализуйте QueryNameHandler(w http.ResponseWriter, r *http.Request). Только GET: иначе 405 и Allow: GET. Прочитайте параметр name из URL query; если он пустой, верните 400 через http.Error. Иначе запишите статус 200 и тело ровно как значение name.",
+          "starter": "package solution\n\nimport \"net/http\"\n\nfunc QueryNameHandler(w http.ResponseWriter, r *http.Request) {\n    // Проверьте метод и параметр name.\n}\n",
+          "hint": "Параметр доступен через r.URL.Query().Get(\"name\").",
+          "solution": "package solution\n\nimport (\n    \"io\"\n    \"net/http\"\n)\n\nfunc QueryNameHandler(w http.ResponseWriter, r *http.Request) {\n    if r.Method != http.MethodGet {\n        w.Header().Set(\"Allow\", http.MethodGet)\n        http.Error(w, \"method not allowed\", http.StatusMethodNotAllowed)\n        return\n    }\n    name := r.URL.Query().Get(\"name\")\n    if name == \"\" {\n        http.Error(w, \"missing name\", http.StatusBadRequest)\n        return\n    }\n    w.WriteHeader(http.StatusOK)\n    _, _ = io.WriteString(w, name)\n}\n",
+          "tests": "package solution\n\nimport (\n    \"io\"\n    \"net/http\"\n    \"net/http/httptest\"\n    \"testing\"\n)\n\nfunc TestQueryNameExample(t *testing.T) {\n    rec := httptest.NewRecorder()\n    QueryNameHandler(rec, httptest.NewRequest(http.MethodGet, \"http://example.test/?name=Ada\", nil))\n    body, _ := io.ReadAll(rec.Result().Body)\n    if rec.Code != http.StatusOK || string(body) != \"Ada\" {\n        t.Fatalf(\"response = %d, %q; want 200, Ada\", rec.Code, body)\n    }\n}\n"
+        },
+        {
+          "id": "health-json-handler",
+          "title": "JSON-ответ готовности",
+          "difficulty": "Базовый",
+          "description": "Реализуйте HealthJSONHandler(w http.ResponseWriter, r *http.Request). Только GET: иначе 405 и Allow: GET. Для GET установите Content-Type: application/json, статус 200 и тело ровно {\"status\":\"ok\"}.",
+          "starter": "package solution\n\nimport \"net/http\"\n\nfunc HealthJSONHandler(w http.ResponseWriter, r *http.Request) {\n    // Установите Content-Type до записи тела.\n}\n",
+          "hint": "Порядок важен: метод, заголовок Content-Type, статус, тело.",
+          "solution": "package solution\n\nimport (\n    \"io\"\n    \"net/http\"\n)\n\nfunc HealthJSONHandler(w http.ResponseWriter, r *http.Request) {\n    if r.Method != http.MethodGet {\n        w.Header().Set(\"Allow\", http.MethodGet)\n        http.Error(w, \"method not allowed\", http.StatusMethodNotAllowed)\n        return\n    }\n    w.Header().Set(\"Content-Type\", \"application/json\")\n    w.WriteHeader(http.StatusOK)\n    _, _ = io.WriteString(w, `{\"status\":\"ok\"}`)\n}\n",
+          "tests": "package solution\n\nimport (\n    \"io\"\n    \"net/http\"\n    \"net/http/httptest\"\n    \"testing\"\n)\n\nfunc TestHealthJSONExample(t *testing.T) {\n    rec := httptest.NewRecorder()\n    HealthJSONHandler(rec, httptest.NewRequest(http.MethodGet, \"http://example.test/health\", nil))\n    body, _ := io.ReadAll(rec.Result().Body)\n    if rec.Code != http.StatusOK || string(body) != `{\"status\":\"ok\"}` {\n        t.Fatalf(\"response = %d, %s\", rec.Code, body)\n    }\n    if ct := rec.Header().Get(\"Content-Type\"); ct != \"application/json\" {\n        t.Errorf(\"Content-Type = %q, want application/json\", ct)\n    }\n}\n"
+        }
+      ]
     },
     {
       "id": "sd-requirements",
@@ -9923,16 +10241,38 @@
           }
         ]
       },
-      "exercise": {
-        "id": "http-request-timeout",
-        "title": "Контекст с ограниченным сроком для HTTP",
-        "difficulty": "Средний",
-        "description": "Реализуйте WithRequestTimeout(next http.Handler, duration time.Duration) http.Handler. next гарантированно не nil.\n\nДля каждого запроса создайте дочерний контекст с context.WithTimeout от r.Context() и заданной duration. Вызовите next.ServeHTTP ровно один раз с исходным ResponseWriter и запросом, полученным через r.WithContext(ctx). Вызовите cancel после возврата next, в том числе при панике (defer); не отменяйте контекст родителя.\n\nСохраняйте метод, URL, заголовки, значения родителя и поведение ответа. При отменённом родителе и при duration <= 0 всё равно вызовите next: он получает уже отменённый контекст. Не запускайте горутины и не формируйте собственный HTTP-ответ. Сам контекст не прерывает принудительно обработчик и не отправляет 504.",
-        "starter": "package solution\n\nimport (\n    \"net/http\"\n    \"time\"\n)\n\n// WithRequestTimeout вызывает next с ограниченным контекстом запроса.\nfunc WithRequestTimeout(next http.Handler, duration time.Duration) http.Handler {\n    // TODO: создайте дочерний контекст и вызовите next.\n    return next\n}\n",
-        "hint": "Создайте обёртку http.HandlerFunc. В ней используйте context.WithTimeout(r.Context(), duration), defer cancel() и next.ServeHTTP(w, r.WithContext(ctx)).",
-        "solution": "package solution\n\nimport (\n    \"context\"\n    \"net/http\"\n    \"time\"\n)\n\nfunc WithRequestTimeout(next http.Handler, duration time.Duration) http.Handler {\n    return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {\n        ctx, cancel := context.WithTimeout(r.Context(), duration)\n        defer cancel()\n        next.ServeHTTP(w, r.WithContext(ctx))\n    })\n}\n",
-        "tests": "package solution\n\nimport (\n    \"net/http\"\n    \"net/http/httptest\"\n    \"testing\"\n    \"time\"\n)\n\nfunc TestRequestTimeoutCallsNext(t *testing.T) {\n    calls := 0\n    next := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {\n        calls++\n        if _, ok := r.Context().Deadline(); !ok { t.Error(\"expected deadline\") }\n        w.Header().Set(\"X-Handler\", \"called\")\n        w.WriteHeader(http.StatusCreated)\n        _, _ = w.Write([]byte(\"ok\"))\n    })\n    request := httptest.NewRequest(http.MethodGet, \"/items\", nil)\n    recorder := httptest.NewRecorder()\n    WithRequestTimeout(next, time.Minute).ServeHTTP(recorder, request)\n    response := recorder.Result()\n    defer response.Body.Close()\n    if calls != 1 { t.Errorf(\"next called %d times; want 1\", calls) }\n    if response.StatusCode != http.StatusCreated { t.Errorf(\"status = %d; want 201\", response.StatusCode) }\n    if response.Header.Get(\"X-Handler\") != \"called\" || recorder.Body.String() != \"ok\" { t.Error(\"response not passed through\") }\n    if err := request.Context().Err(); err != nil { t.Errorf(\"parent canceled: %v\", err) }\n}\n"
-      }
+      "exercises": [
+        {
+          "id": "http-request-timeout",
+          "title": "Контекст с ограниченным сроком для HTTP",
+          "difficulty": "Средний",
+          "description": "Реализуйте WithRequestTimeout(next http.Handler, duration time.Duration) http.Handler. next гарантированно не nil.\n\nДля каждого запроса создайте дочерний контекст с context.WithTimeout от r.Context() и заданной duration. Вызовите next.ServeHTTP ровно один раз с исходным ResponseWriter и запросом, полученным через r.WithContext(ctx). Вызовите cancel после возврата next, в том числе при панике (defer); не отменяйте контекст родителя.\n\nСохраняйте метод, URL, заголовки, значения родителя и поведение ответа. При отменённом родителе и при duration <= 0 всё равно вызовите next: он получает уже отменённый контекст. Не запускайте горутины и не формируйте собственный HTTP-ответ. Сам контекст не прерывает принудительно обработчик и не отправляет 504.",
+          "starter": "package solution\n\nimport (\n    \"net/http\"\n    \"time\"\n)\n\n// WithRequestTimeout вызывает next с ограниченным контекстом запроса.\nfunc WithRequestTimeout(next http.Handler, duration time.Duration) http.Handler {\n    // TODO: создайте дочерний контекст и вызовите next.\n    return next\n}\n",
+          "hint": "Создайте обёртку http.HandlerFunc. В ней используйте context.WithTimeout(r.Context(), duration), defer cancel() и next.ServeHTTP(w, r.WithContext(ctx)).",
+          "solution": "package solution\n\nimport (\n    \"context\"\n    \"net/http\"\n    \"time\"\n)\n\nfunc WithRequestTimeout(next http.Handler, duration time.Duration) http.Handler {\n    return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {\n        ctx, cancel := context.WithTimeout(r.Context(), duration)\n        defer cancel()\n        next.ServeHTTP(w, r.WithContext(ctx))\n    })\n}\n",
+          "tests": "package solution\n\nimport (\n    \"net/http\"\n    \"net/http/httptest\"\n    \"testing\"\n    \"time\"\n)\n\nfunc TestRequestTimeoutCallsNext(t *testing.T) {\n    calls := 0\n    next := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {\n        calls++\n        if _, ok := r.Context().Deadline(); !ok { t.Error(\"expected deadline\") }\n        w.Header().Set(\"X-Handler\", \"called\")\n        w.WriteHeader(http.StatusCreated)\n        _, _ = w.Write([]byte(\"ok\"))\n    })\n    request := httptest.NewRequest(http.MethodGet, \"/items\", nil)\n    recorder := httptest.NewRecorder()\n    WithRequestTimeout(next, time.Minute).ServeHTTP(recorder, request)\n    response := recorder.Result()\n    defer response.Body.Close()\n    if calls != 1 { t.Errorf(\"next called %d times; want 1\", calls) }\n    if response.StatusCode != http.StatusCreated { t.Errorf(\"status = %d; want 201\", response.StatusCode) }\n    if response.Header.Get(\"X-Handler\") != \"called\" || recorder.Body.String() != \"ok\" { t.Error(\"response not passed through\") }\n    if err := request.Context().Err(); err != nil { t.Errorf(\"parent canceled: %v\", err) }\n}\n"
+        },
+        {
+          "id": "with-header-middleware",
+          "title": "Middleware с заголовком",
+          "difficulty": "Базовый",
+          "description": "Реализуйте WithHeader(next http.Handler) http.Handler. Перед вызовом next установите ответный заголовок X-Seen: yes. Остальное поведение next не меняйте.",
+          "starter": "package solution\n\nimport \"net/http\"\n\nfunc WithHeader(next http.Handler) http.Handler {\n    // Оберните next.\n    return next\n}\n",
+          "hint": "Верните http.HandlerFunc, внутри которой сначала Header().Set, затем next.ServeHTTP.",
+          "solution": "package solution\n\nimport \"net/http\"\n\nfunc WithHeader(next http.Handler) http.Handler {\n    return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {\n        w.Header().Set(\"X-Seen\", \"yes\")\n        next.ServeHTTP(w, r)\n    })\n}\n",
+          "tests": "package solution\n\nimport (\n    \"net/http\"\n    \"net/http/httptest\"\n    \"testing\"\n)\n\nfunc TestWithHeaderExample(t *testing.T) {\n    next := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusTeapot) })\n    rec := httptest.NewRecorder()\n    WithHeader(next).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, \"http://example.test/\", nil))\n    if rec.Code != http.StatusTeapot || rec.Header().Get(\"X-Seen\") != \"yes\" {\n        t.Fatalf(\"response = %d, X-Seen %q\", rec.Code, rec.Header().Get(\"X-Seen\"))\n    }\n}\n"
+        },
+        {
+          "id": "request-id-middleware",
+          "title": "Middleware идентификатора запроса",
+          "difficulty": "Средний",
+          "description": "Реализуйте RequestIDMiddleware(next http.Handler) http.Handler. Если входящий заголовок X-Request-Id непустой, установите его же в ответ. Если пустой, установите \"unknown\". Затем вызовите next ровно один раз.",
+          "starter": "package solution\n\nimport \"net/http\"\n\nfunc RequestIDMiddleware(next http.Handler) http.Handler {\n    // Прочитайте входящий заголовок и установите ответный.\n    return next\n}\n",
+          "hint": "Идентификатор берите из r.Header.Get до вызова next; пустую строку заменяйте на \"unknown\".",
+          "solution": "package solution\n\nimport \"net/http\"\n\nfunc RequestIDMiddleware(next http.Handler) http.Handler {\n    return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {\n        id := r.Header.Get(\"X-Request-Id\")\n        if id == \"\" {\n            id = \"unknown\"\n        }\n        w.Header().Set(\"X-Request-Id\", id)\n        next.ServeHTTP(w, r)\n    })\n}\n",
+          "tests": "package solution\n\nimport (\n    \"net/http\"\n    \"net/http/httptest\"\n    \"testing\"\n)\n\nfunc TestRequestIDMiddlewareExample(t *testing.T) {\n    called := false\n    next := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { called = true })\n    rec := httptest.NewRecorder()\n    req := httptest.NewRequest(http.MethodGet, \"http://example.test/\", nil)\n    req.Header.Set(\"X-Request-Id\", \"abc\")\n    RequestIDMiddleware(next).ServeHTTP(rec, req)\n    if !called || rec.Header().Get(\"X-Request-Id\") != \"abc\" {\n        t.Fatalf(\"called=%t, header=%q; want true, abc\", called, rec.Header().Get(\"X-Request-Id\"))\n    }\n}\n"
+        }
+      ]
     },
     {
       "id": "go-database-sql",
@@ -10190,7 +10530,39 @@
             "explanation": "Результат записи может быть неизвестен; порядок зависит от драйвера, сервера и момента сбоя."
           }
         ]
-      }
+      },
+      "exercises": [
+        {
+          "id": "normalize-pool-config",
+          "title": "Нормализация пула database/sql",
+          "difficulty": "Базовый",
+          "description": "Реализуйте NormalizePoolConfig(maxOpen, maxIdle int, lifetime time.Duration) (int, int, time.Duration, error). Отрицательные значения — ошибка. Нулевой maxOpen заменяйте на 10, нулевой maxIdle — на 2, нулевой lifetime — на 5 минут. Если maxIdle больше maxOpen, уменьшите maxIdle до maxOpen.",
+          "starter": "package solution\n\nimport \"time\"\n\nfunc NormalizePoolConfig(maxOpen, maxIdle int, lifetime time.Duration) (int, int, time.Duration, error) {\n    // Примените значения по умолчанию и границы.\n    return 0, 0, 0, nil\n}\n",
+          "hint": "Сначала проверьте отрицательные значения. Затем подставьте defaults и только потом ограничьте maxIdle значением maxOpen.",
+          "solution": "package solution\n\nimport (\n    \"errors\"\n    \"time\"\n)\n\nfunc NormalizePoolConfig(maxOpen, maxIdle int, lifetime time.Duration) (int, int, time.Duration, error) {\n    if maxOpen < 0 || maxIdle < 0 || lifetime < 0 {\n        return 0, 0, 0, errors.New(\"negative pool parameter\")\n    }\n    if maxOpen == 0 {\n        maxOpen = 10\n    }\n    if maxIdle == 0 {\n        maxIdle = 2\n    }\n    if maxIdle > maxOpen {\n        maxIdle = maxOpen\n    }\n    if lifetime == 0 {\n        lifetime = 5 * time.Minute\n    }\n    return maxOpen, maxIdle, lifetime, nil\n}\n",
+          "tests": "package solution\n\nimport (\n    \"testing\"\n    \"time\"\n)\n\nfunc TestNormalizePoolExample(t *testing.T) {\n    open, idle, life, err := NormalizePoolConfig(0, 0, 0)\n    if err != nil || open != 10 || idle != 2 || life != 5*time.Minute {\n        t.Fatalf(\"defaults = %d, %d, %v, %v\", open, idle, life, err)\n    }\n}\n"
+        },
+        {
+          "id": "build-user-query",
+          "title": "Параметризованный запрос пользователя",
+          "difficulty": "Базовый",
+          "description": "Реализуйте BuildUserQuery(id int64) (string, []any). Верните текст SELECT id, name FROM users WHERE id = $1 и аргументы []any{id}. Значение id не должно попадать в текст SQL.",
+          "starter": "package solution\n\nfunc BuildUserQuery(id int64) (string, []any) {\n    // Верните фиксированный текст и параметр.\n    return \"\", nil\n}\n",
+          "hint": "Текст запроса фиксирован, id передаётся только в срезе аргументов.",
+          "solution": "package solution\n\nfunc BuildUserQuery(id int64) (string, []any) {\n    return \"SELECT id, name FROM users WHERE id = $1\", []any{id}\n}\n",
+          "tests": "package solution\n\nimport (\n    \"reflect\"\n    \"testing\"\n)\n\nfunc TestBuildUserQueryExample(t *testing.T) {\n    query, args := BuildUserQuery(7)\n    if query != \"SELECT id, name FROM users WHERE id = $1\" || !reflect.DeepEqual(args, []any{int64(7)}) {\n        t.Fatalf(\"BuildUserQuery = %q, %v\", query, args)\n    }\n}\n"
+        },
+        {
+          "id": "limit-query-arg",
+          "title": "Запрос с LIMIT и OFFSET параметрами",
+          "difficulty": "Средний",
+          "description": "Реализуйте BuildLimitQuery(limit, offset int) (string, []any). Верните текст \"SELECT id, name FROM users ORDER BY id LIMIT $1 OFFSET $2\" и аргументы []any{limit, offset}. Значения не должны попадать в текст SQL.",
+          "starter": "package solution\n\nfunc BuildLimitQuery(limit, offset int) (string, []any) {\n    // Верните фиксированный текст и параметры.\n    return \"\", nil\n}\n",
+          "hint": "Текст запроса фиксирован, limit и offset передаются только как аргументы $1 и $2.",
+          "solution": "package solution\n\nfunc BuildLimitQuery(limit, offset int) (string, []any) {\n    return \"SELECT id, name FROM users ORDER BY id LIMIT $1 OFFSET $2\", []any{limit, offset}\n}\n",
+          "tests": "package solution\n\nimport (\n    \"reflect\"\n    \"testing\"\n)\n\nfunc TestBuildLimitQueryExample(t *testing.T) {\n    query, args := BuildLimitQuery(20, 40)\n    want := \"SELECT id, name FROM users ORDER BY id LIMIT $1 OFFSET $2\"\n    if query != want || !reflect.DeepEqual(args, []any{20, 40}) {\n        t.Fatalf(\"BuildLimitQuery = %q, %v\", query, args)\n    }\n}\n"
+        }
+      ]
     },
     {
       "id": "go-database-transactions",
@@ -10433,7 +10805,39 @@
             "explanation": "Надёжная координация с внешней системой требует отдельного протокола и не предоставляется database/sql."
           }
         ]
-      }
+      },
+      "exercises": [
+        {
+          "id": "verify-updated",
+          "title": "Проверка затронутых строк",
+          "difficulty": "Базовый",
+          "description": "В заготовке объявлена ErrNotUpdated. Реализуйте VerifyUpdated(rowsAffected int64) error: при ровно одной затронутой строке верните nil. В остальных случаях верните ошибку, распознаваемую через errors.Is(err, ErrNotUpdated).",
+          "starter": "package solution\n\nimport \"errors\"\n\nvar ErrNotUpdated = errors.New(\"not updated\")\n\nfunc VerifyUpdated(rowsAffected int64) error {\n    // Проверьте количество строк.\n    return nil\n}\n",
+          "hint": "Оберните ErrNotUpdated через fmt.Errorf с %w, чтобы errors.Is работал.",
+          "solution": "package solution\n\nimport (\n    \"errors\"\n    \"fmt\"\n)\n\nvar ErrNotUpdated = errors.New(\"not updated\")\n\nfunc VerifyUpdated(rowsAffected int64) error {\n    if rowsAffected == 1 {\n        return nil\n    }\n    return fmt.Errorf(\"updated %d rows: %w\", rowsAffected, ErrNotUpdated)\n}\n",
+          "tests": "package solution\n\nimport \"testing\"\n\nfunc TestVerifyUpdatedExample(t *testing.T) {\n    if err := VerifyUpdated(1); err != nil {\n        t.Fatalf(\"VerifyUpdated(1) = %v, want nil\", err)\n    }\n}\n"
+        },
+        {
+          "id": "should-retry-transaction",
+          "title": "Когда повторять транзакцию",
+          "difficulty": "Средний",
+          "description": "В заготовке объявлена ErrDeadlock. Реализуйте ShouldRetryTx(err error, attempts int) bool: верните true только если attempts < 3 и ошибка распознаётся как ErrDeadlock через errors.Is.",
+          "starter": "package solution\n\nimport \"errors\"\n\nvar ErrDeadlock = errors.New(\"deadlock\")\n\nfunc ShouldRetryTx(err error, attempts int) bool {\n    // Проверьте бюджет попыток и причину ошибки.\n    return false\n}\n",
+          "hint": "Обе проверки нужны одновременно: бюджет ещё не исчерпан и errors.Is(err, ErrDeadlock).",
+          "solution": "package solution\n\nimport \"errors\"\n\nvar ErrDeadlock = errors.New(\"deadlock\")\n\nfunc ShouldRetryTx(err error, attempts int) bool {\n    return attempts < 3 && errors.Is(err, ErrDeadlock)\n}\n",
+          "tests": "package solution\n\nimport (\n    \"fmt\"\n    \"testing\"\n)\n\nfunc TestShouldRetryTxExample(t *testing.T) {\n    err := fmt.Errorf(\"commit: %w\", ErrDeadlock)\n    if !ShouldRetryTx(err, 1) {\n        t.Fatal(\"wrapped deadlock was not retryable\")\n    }\n}\n"
+        },
+        {
+          "id": "wrap-commit-error",
+          "title": "Оборачиваем ошибку коммита",
+          "difficulty": "Базовый",
+          "description": "В заготовке объявлена ErrCommit. Реализуйте WrapCommitError(err error) error: nil оставьте nil, иначе оберните с добавлением текста \"commit\" через fmt.Errorf и %w так, чтобы errors.Is находил ErrCommit.",
+          "starter": "package solution\n\nimport \"errors\"\n\nvar ErrCommit = errors.New(\"commit failed\")\n\nfunc WrapCommitError(err error) error {\n    // Оберните ошибку.\n    return err\n}\n",
+          "hint": "nil обработайте отдельно, затем fmt.Errorf(\"commit: %w\", err).",
+          "solution": "package solution\n\nimport (\n    \"errors\"\n    \"fmt\"\n)\n\nvar ErrCommit = errors.New(\"commit failed\")\n\nfunc WrapCommitError(err error) error {\n    if err == nil {\n        return nil\n    }\n    return fmt.Errorf(\"commit: %w\", err)\n}\n",
+          "tests": "package solution\n\nimport \"testing\"\n\nfunc TestWrapCommitExample(t *testing.T) {\n    if err := WrapCommitError(nil); err != nil {\n        t.Fatalf(\"nil wrapped to %v\", err)\n    }\n}\n"
+        }
+      ]
     },
     {
       "id": "go-parameterized-queries",
@@ -10679,16 +11083,38 @@
           }
         ]
       },
-      "exercise": {
-        "id": "build-name-query",
-        "title": "Безопасный запрос поиска по имени",
-        "difficulty": "Средний",
-        "description": "Реализуйте функцию BuildNameQuery(name string, sortBy string, limit int) (string, []any, error), которая собирает запрос выбора пользователей по точному имени. Значение name всегда передавайте параметром $1 без изменений (включая пустую строку и кавычки): оно не должно попадать в текст SQL. Поле sortBy выбирает сортировку только из двух допустимых значений: точно \"name\" даёт SQL \"SELECT id, name FROM users WHERE name = $1 ORDER BY name ASC, id ASC LIMIT $2\", точно \"id\" даёт \"SELECT id, name FROM users WHERE name = $1 ORDER BY id ASC LIMIT $2\". Любое другое значение sortBy (включая регистр, пробелы и направление сортировки) возвращает ошибку, распознаваемую через errors.Is(err, ErrInvalidSort); сортировку проверяйте первой. Затем проверьте limit: limit < 1 возвращает ошибку с errors.Is(err, ErrInvalidLimit), а limit больше 100 молча ограничивается значением 100. Аргументы возвращайте как []any{name, effectiveLimit}, где effectiveLimit имеет тип int. При ошибке возвращайте пустую строку и nil-аргументы. Ошибки ErrInvalidSort и ErrInvalidLimit уже объявлены в заготовке.",
-        "starter": "package solution\n\nimport \"errors\"\n\nvar ErrInvalidSort = errors.New(\"invalid sort key\")\nvar ErrInvalidLimit = errors.New(\"invalid limit\")\n\nfunc BuildNameQuery(name string, sortBy string, limit int) (string, []any, error) {\n\t// Проверьте сортировку по фиксированному списку, затем limit.\n\t// Значение имени передавайте параметром $1, а не вставляйте в SQL.\n\treturn \"\", nil, nil\n}\n",
-        "hint": "Сначала switch по sortBy с двумя заранее записанными строками запроса и веткой default, возвращающей ошибку с %w вокруг ErrInvalidSort. Затем проверьте limit < 1 и ограничьте его сверху значением 100. Аргументы: []any{name, limit}.",
-        "solution": "package solution\n\nimport (\n\t\"errors\"\n\t\"fmt\"\n)\n\nvar ErrInvalidSort = errors.New(\"invalid sort key\")\nvar ErrInvalidLimit = errors.New(\"invalid limit\")\n\nconst maxLimit = 100\n\nfunc BuildNameQuery(name string, sortBy string, limit int) (string, []any, error) {\n\tvar query string\n\tswitch sortBy {\n\tcase \"name\":\n\t\tquery = \"SELECT id, name FROM users WHERE name = $1 ORDER BY name ASC, id ASC LIMIT $2\"\n\tcase \"id\":\n\t\tquery = \"SELECT id, name FROM users WHERE name = $1 ORDER BY id ASC LIMIT $2\"\n\tdefault:\n\t\treturn \"\", nil, fmt.Errorf(\"sort %q: %w\", sortBy, ErrInvalidSort)\n\t}\n\tif limit < 1 {\n\t\treturn \"\", nil, fmt.Errorf(\"limit %d: %w\", limit, ErrInvalidLimit)\n\t}\n\tif limit > maxLimit {\n\t\tlimit = maxLimit\n\t}\n\treturn query, []any{name, limit}, nil\n}\n",
-        "tests": "package solution\n\nimport (\n\t\"reflect\"\n\t\"testing\"\n)\n\nfunc TestBuildNameQueryExamples(t *testing.T) {\n\tquery, args, err := BuildNameQuery(\"Ada\", \"name\", 10)\n\twantQuery := \"SELECT id, name FROM users WHERE name = $1 ORDER BY name ASC, id ASC LIMIT $2\"\n\tif err != nil || query != wantQuery || !reflect.DeepEqual(args, []any{\"Ada\", 10}) {\n\t\tt.Fatalf(\"BuildNameQuery(Ada, name, 10) = %q, %#v, %v; want %q, [Ada 10], nil\", query, args, err, wantQuery)\n\t}\n\tquery, args, err = BuildNameQuery(\"Grace\", \"id\", 5)\n\twantQuery = \"SELECT id, name FROM users WHERE name = $1 ORDER BY id ASC LIMIT $2\"\n\tif err != nil || query != wantQuery || !reflect.DeepEqual(args, []any{\"Grace\", 5}) {\n\t\tt.Fatalf(\"BuildNameQuery(Grace, id, 5) = %q, %#v, %v; want %q, [Grace 5], nil\", query, args, err, wantQuery)\n\t}\n}\n"
-      }
+      "exercises": [
+        {
+          "id": "build-name-query",
+          "title": "Безопасный запрос поиска по имени",
+          "difficulty": "Средний",
+          "description": "Реализуйте функцию BuildNameQuery(name string, sortBy string, limit int) (string, []any, error), которая собирает запрос выбора пользователей по точному имени. Значение name всегда передавайте параметром $1 без изменений (включая пустую строку и кавычки): оно не должно попадать в текст SQL. Поле sortBy выбирает сортировку только из двух допустимых значений: точно \"name\" даёт SQL \"SELECT id, name FROM users WHERE name = $1 ORDER BY name ASC, id ASC LIMIT $2\", точно \"id\" даёт \"SELECT id, name FROM users WHERE name = $1 ORDER BY id ASC LIMIT $2\". Любое другое значение sortBy (включая регистр, пробелы и направление сортировки) возвращает ошибку, распознаваемую через errors.Is(err, ErrInvalidSort); сортировку проверяйте первой. Затем проверьте limit: limit < 1 возвращает ошибку с errors.Is(err, ErrInvalidLimit), а limit больше 100 молча ограничивается значением 100. Аргументы возвращайте как []any{name, effectiveLimit}, где effectiveLimit имеет тип int. При ошибке возвращайте пустую строку и nil-аргументы. Ошибки ErrInvalidSort и ErrInvalidLimit уже объявлены в заготовке.",
+          "starter": "package solution\n\nimport \"errors\"\n\nvar ErrInvalidSort = errors.New(\"invalid sort key\")\nvar ErrInvalidLimit = errors.New(\"invalid limit\")\n\nfunc BuildNameQuery(name string, sortBy string, limit int) (string, []any, error) {\n\t// Проверьте сортировку по фиксированному списку, затем limit.\n\t// Значение имени передавайте параметром $1, а не вставляйте в SQL.\n\treturn \"\", nil, nil\n}\n",
+          "hint": "Сначала switch по sortBy с двумя заранее записанными строками запроса и веткой default, возвращающей ошибку с %w вокруг ErrInvalidSort. Затем проверьте limit < 1 и ограничьте его сверху значением 100. Аргументы: []any{name, limit}.",
+          "solution": "package solution\n\nimport (\n\t\"errors\"\n\t\"fmt\"\n)\n\nvar ErrInvalidSort = errors.New(\"invalid sort key\")\nvar ErrInvalidLimit = errors.New(\"invalid limit\")\n\nconst maxLimit = 100\n\nfunc BuildNameQuery(name string, sortBy string, limit int) (string, []any, error) {\n\tvar query string\n\tswitch sortBy {\n\tcase \"name\":\n\t\tquery = \"SELECT id, name FROM users WHERE name = $1 ORDER BY name ASC, id ASC LIMIT $2\"\n\tcase \"id\":\n\t\tquery = \"SELECT id, name FROM users WHERE name = $1 ORDER BY id ASC LIMIT $2\"\n\tdefault:\n\t\treturn \"\", nil, fmt.Errorf(\"sort %q: %w\", sortBy, ErrInvalidSort)\n\t}\n\tif limit < 1 {\n\t\treturn \"\", nil, fmt.Errorf(\"limit %d: %w\", limit, ErrInvalidLimit)\n\t}\n\tif limit > maxLimit {\n\t\tlimit = maxLimit\n\t}\n\treturn query, []any{name, limit}, nil\n}\n",
+          "tests": "package solution\n\nimport (\n\t\"reflect\"\n\t\"testing\"\n)\n\nfunc TestBuildNameQueryExamples(t *testing.T) {\n\tquery, args, err := BuildNameQuery(\"Ada\", \"name\", 10)\n\twantQuery := \"SELECT id, name FROM users WHERE name = $1 ORDER BY name ASC, id ASC LIMIT $2\"\n\tif err != nil || query != wantQuery || !reflect.DeepEqual(args, []any{\"Ada\", 10}) {\n\t\tt.Fatalf(\"BuildNameQuery(Ada, name, 10) = %q, %#v, %v; want %q, [Ada 10], nil\", query, args, err, wantQuery)\n\t}\n\tquery, args, err = BuildNameQuery(\"Grace\", \"id\", 5)\n\twantQuery = \"SELECT id, name FROM users WHERE name = $1 ORDER BY id ASC LIMIT $2\"\n\tif err != nil || query != wantQuery || !reflect.DeepEqual(args, []any{\"Grace\", 5}) {\n\t\tt.Fatalf(\"BuildNameQuery(Grace, id, 5) = %q, %#v, %v; want %q, [Grace 5], nil\", query, args, err, wantQuery)\n\t}\n}\n"
+        },
+        {
+          "id": "escape-like-pattern",
+          "title": "Экранирование для LIKE",
+          "difficulty": "Базовый",
+          "description": "Реализуйте EscapeLikePattern(s string) string для использования с LIKE ... ESCAPE '\\': обратный слэш заменяйте на \\\\, % — на \\%, _ — на \\_. Порядок замен важен, чтобы не экранировать повторно уже вставленные слэши.",
+          "starter": "package solution\n\nfunc EscapeLikePattern(s string) string {\n    // Экранируйте специальные символы.\n    return s\n}\n",
+          "hint": "Используйте strings.NewReplacer с парой для обратного слэша первой.",
+          "solution": "package solution\n\nimport \"strings\"\n\nfunc EscapeLikePattern(s string) string {\n    replacer := strings.NewReplacer(\"\\\\\", \"\\\\\\\\\", \"%\", \"\\\\%\", \"_\", \"\\\\_\")\n    return replacer.Replace(s)\n}\n",
+          "tests": "package solution\n\nimport \"testing\"\n\nfunc TestEscapeLikeExample(t *testing.T) {\n    if got := EscapeLikePattern(\"50%\"); got != \"50\\\\%\" {\n        t.Fatalf(\"EscapeLikePattern = %q, want 50\\\\%%\", got)\n    }\n}\n"
+        },
+        {
+          "id": "build-in-query",
+          "title": "Запрос с IN и плейсхолдерами",
+          "difficulty": "Средний",
+          "description": "Реализуйте BuildInQuery(ids []int64) (string, []any). Для пустого входа верните \"SELECT id FROM users WHERE 1 = 0\" и пустой не-nil срез аргументов. Для непустого — \"SELECT id FROM users WHERE id IN ($1, $2, ...)\" с номером подстановки по индексу и аргументами в том же порядке.",
+          "starter": "package solution\n\nfunc BuildInQuery(ids []int64) (string, []any) {\n    // Соберите плейсхолдеры по индексам.\n    return \"\", nil\n}\n",
+          "hint": "Для каждого индекса i плейсхолдер равен \"$\" + strconv.Itoa(i+1). Значения id никогда не вставляйте в текст.",
+          "solution": "package solution\n\nimport (\n    \"strconv\"\n    \"strings\"\n)\n\nfunc BuildInQuery(ids []int64) (string, []any) {\n    if len(ids) == 0 {\n        return \"SELECT id FROM users WHERE 1 = 0\", []any{}\n    }\n    placeholders := make([]string, len(ids))\n    args := make([]any, len(ids))\n    for i, id := range ids {\n        placeholders[i] = \"$\" + strconv.Itoa(i+1)\n        args[i] = id\n    }\n    return \"SELECT id FROM users WHERE id IN (\" + strings.Join(placeholders, \", \") + \")\", args\n}\n",
+          "tests": "package solution\n\nimport (\n    \"reflect\"\n    \"testing\"\n)\n\nfunc TestBuildInQueryExample(t *testing.T) {\n    query, args := BuildInQuery([]int64{1, 2})\n    wantQuery := \"SELECT id FROM users WHERE id IN ($1, $2)\"\n    if query != wantQuery || !reflect.DeepEqual(args, []any{int64(1), int64(2)}) {\n        t.Fatalf(\"BuildInQuery = %q, %v\", query, args)\n    }\n}\n"
+        }
+      ]
     },
     {
       "id": "go-testing-basics",
@@ -10940,7 +11366,39 @@
             "explanation": "Покрытие показывает выполнение учитываемых участков, но не достаточность проверок и сценариев."
           }
         ]
-      }
+      },
+      "exercises": [
+        {
+          "id": "clamp-int-task",
+          "title": "ClampInt на границах",
+          "difficulty": "Базовый",
+          "description": "Реализуйте ClampInt(v, min, max int) int. Если min > max, верните min. Иначе ограничьте v диапазоном [min, max]. Проверьте табличными случаями границы min и max.",
+          "starter": "package solution\n\nfunc ClampInt(v, min, max int) int {\n    // Ограничьте значение диапазоном.\n    return v\n}\n",
+          "hint": "Сначала обработайте min > max, затем нижнюю и верхнюю границы.",
+          "solution": "package solution\n\nfunc ClampInt(v, min, max int) int {\n    if min > max {\n        return min\n    }\n    if v < min {\n        return min\n    }\n    if v > max {\n        return max\n    }\n    return v\n}\n",
+          "tests": "package solution\n\nimport \"testing\"\n\nfunc TestClampIntExample(t *testing.T) {\n    if got := ClampInt(5, 0, 10); got != 5 {\n        t.Fatalf(\"ClampInt = %d, want 5\", got)\n    }\n}\n"
+        },
+        {
+          "id": "parse-count-value",
+          "title": "Разбор счётчика со строкой",
+          "difficulty": "Средний",
+          "description": "Реализуйте ParseCount(s string) (int, error): разберите целое неотрицательное число не больше 1000 через strconv.Atoi. Пустая строка, текст и числа вне диапазона — ошибка; при ошибке возвращайте 0.",
+          "starter": "package solution\n\nfunc ParseCount(s string) (int, error) {\n    // Разберите строку и проверьте диапазон.\n    return 0, nil\n}\n",
+          "hint": "После Atoi проверьте err и диапазон 0..1000.",
+          "solution": "package solution\n\nimport (\n    \"fmt\"\n    \"strconv\"\n)\n\nfunc ParseCount(s string) (int, error) {\n    if s == \"\" {\n        return 0, fmt.Errorf(\"empty count\")\n    }\n    value, err := strconv.Atoi(s)\n    if err != nil || value < 0 || value > 1000 {\n        return 0, fmt.Errorf(\"invalid count %q\", s)\n    }\n    return value, nil\n}\n",
+          "tests": "package solution\n\nimport \"testing\"\n\nfunc TestParseCountExample(t *testing.T) {\n    got, err := ParseCount(\"42\")\n    if err != nil || got != 42 {\n        t.Fatalf(\"ParseCount = %d, %v; want 42, nil\", got, err)\n    }\n}\n"
+        },
+        {
+          "id": "valid-username",
+          "title": "Проверка имени пользователя",
+          "difficulty": "Базовый",
+          "description": "Реализуйте ValidUsername(name string) bool: длина от 3 до 20 рун включительно, первая руна — буква, остальные — буквы, цифры или _. Пустая строка недопустима.",
+          "starter": "package solution\n\nfunc ValidUsername(name string) bool {\n    // Проверяйте руны, а не байты.\n    return false\n}\n",
+          "hint": "Переберите range по строке; для первой руны используйте unicode.IsLetter, для остальных дополнительно IsDigit и символ _.",
+          "solution": "package solution\n\nimport \"unicode\"\n\nfunc ValidUsername(name string) bool {\n    runes := []rune(name)\n    if len(runes) < 3 || len(runes) > 20 {\n        return false\n    }\n    if !unicode.IsLetter(runes[0]) {\n        return false\n    }\n    for _, r := range runes[1:] {\n        if !unicode.IsLetter(r) && !unicode.IsDigit(r) && r != '_' {\n            return false\n        }\n    }\n    return true\n}\n",
+          "tests": "package solution\n\nimport \"testing\"\n\nfunc TestValidUsernameExample(t *testing.T) {\n    if !ValidUsername(\"ada_1\") {\n        t.Fatal(\"normal username rejected\")\n    }\n}\n"
+        }
+      ]
     },
     {
       "id": "go-testing-http",
@@ -11188,7 +11646,39 @@
             "explanation": "Условный health-ответ не подтверждает состояние зависимостей: readiness и liveness проектируются отдельно."
           }
         ]
-      }
+      },
+      "exercises": [
+        {
+          "id": "status-no-content-handler",
+          "title": "Обработчик без содержимого",
+          "difficulty": "Базовый",
+          "description": "Реализуйте StatusHandler(w http.ResponseWriter, r *http.Request). Для GET верните http.StatusNoContent (204) без тела. Для остальных методов верните 405 и Allow: GET.",
+          "starter": "package solution\n\nimport \"net/http\"\n\nfunc StatusHandler(w http.ResponseWriter, r *http.Request) {\n    // Ответьте по контракту.\n}\n",
+          "hint": "Для GET достаточно WriteHeader(http.StatusNoContent) и не писать тело.",
+          "solution": "package solution\n\nimport \"net/http\"\n\nfunc StatusHandler(w http.ResponseWriter, r *http.Request) {\n    if r.Method != http.MethodGet {\n        w.Header().Set(\"Allow\", http.MethodGet)\n        http.Error(w, \"method not allowed\", http.StatusMethodNotAllowed)\n        return\n    }\n    w.WriteHeader(http.StatusNoContent)\n}\n",
+          "tests": "package solution\n\nimport (\n    \"io\"\n    \"net/http\"\n    \"net/http/httptest\"\n    \"testing\"\n)\n\nfunc TestStatusHandlerExample(t *testing.T) {\n    rec := httptest.NewRecorder()\n    StatusHandler(rec, httptest.NewRequest(http.MethodGet, \"http://example.test/status\", nil))\n    body, _ := io.ReadAll(rec.Result().Body)\n    if rec.Code != http.StatusNoContent || len(body) != 0 {\n        t.Fatalf(\"GET = %d, body %q; want 204 empty\", rec.Code, body)\n    }\n}\n"
+        },
+        {
+          "id": "json-error-handler",
+          "title": "JSON-ошибка400",
+          "difficulty": "Базовый",
+          "description": "Реализуйте JSONErrorHandler(w http.ResponseWriter, r *http.Request). Для любого метода установите Content-Type: application/json, статус 400 и тело ровно {\"error\":\"bad request\"}.",
+          "starter": "package solution\n\nimport \"net/http\"\n\nfunc JSONErrorHandler(w http.ResponseWriter, r *http.Request) {\n    // Установите заголовок до статуса.\n}\n",
+          "hint": "Сначала Content-Type, затем WriteHeader(400), затем тело.",
+          "solution": "package solution\n\nimport (\n    \"io\"\n    \"net/http\"\n)\n\nfunc JSONErrorHandler(w http.ResponseWriter, r *http.Request) {\n    w.Header().Set(\"Content-Type\", \"application/json\")\n    w.WriteHeader(http.StatusBadRequest)\n    _, _ = io.WriteString(w, `{\"error\":\"bad request\"}`)\n}\n",
+          "tests": "package solution\n\nimport (\n    \"io\"\n    \"net/http\"\n    \"net/http/httptest\"\n    \"testing\"\n)\n\nfunc TestJSONErrorExample(t *testing.T) {\n    rec := httptest.NewRecorder()\n    JSONErrorHandler(rec, httptest.NewRequest(http.MethodGet, \"http://example.test/bad\", nil))\n    body, _ := io.ReadAll(rec.Result().Body)\n    if rec.Code != http.StatusBadRequest || string(body) != `{\"error\":\"bad request\"}` {\n        t.Fatalf(\"response = %d, %s\", rec.Code, body)\n    }\n}\n"
+        },
+        {
+          "id": "echo-header-handler",
+          "title": "Эхо заголовка в ответе",
+          "difficulty": "Базовый",
+          "description": "Реализуйте EchoHeaderHandler(w http.ResponseWriter, r *http.Request). Прочитайте заголовок X-Check; если он пустой — 400 через http.Error. Иначе установите ответный заголовок X-Check с тем же значением, верните 200 и тело из заголовка.",
+          "starter": "package solution\n\nimport \"net/http\"\n\nfunc EchoHeaderHandler(w http.ResponseWriter, r *http.Request) {\n    // Проверьте заголовок и ответьте.\n}\n",
+          "hint": "Заголовок ответа установите до WriteHeader и записи тела.",
+          "solution": "package solution\n\nimport (\n    \"io\"\n    \"net/http\"\n)\n\nfunc EchoHeaderHandler(w http.ResponseWriter, r *http.Request) {\n    value := r.Header.Get(\"X-Check\")\n    if value == \"\" {\n        http.Error(w, \"missing X-Check\", http.StatusBadRequest)\n        return\n    }\n    w.Header().Set(\"X-Check\", value)\n    w.WriteHeader(http.StatusOK)\n    _, _ = io.WriteString(w, value)\n}\n",
+          "tests": "package solution\n\nimport (\n    \"io\"\n    \"net/http\"\n    \"net/http/httptest\"\n    \"testing\"\n)\n\nfunc TestEchoHeaderExample(t *testing.T) {\n    rec := httptest.NewRecorder()\n    req := httptest.NewRequest(http.MethodGet, \"http://example.test/\", nil)\n    req.Header.Set(\"X-Check\", \"yes\")\n    EchoHeaderHandler(rec, req)\n    body, _ := io.ReadAll(rec.Result().Body)\n    if rec.Code != 200 || string(body) != \"yes\" || rec.Header().Get(\"X-Check\") != \"yes\" {\n        t.Fatalf(\"response = %d, %q, header %q\", rec.Code, body, rec.Header().Get(\"X-Check\"))\n    }\n}\n"
+        }
+      ]
     },
     {
       "id": "go-service-configuration",
@@ -11408,7 +11898,39 @@
             "explanation": "Ранняя валидация помогает не принимать запросы при заведомо некорректной конфигурации, но не устраняет отказы во время работы."
           }
         ]
-      }
+      },
+      "exercises": [
+        {
+          "id": "parse-timeout-seconds",
+          "title": "Тайм-аут из настроек",
+          "difficulty": "Базовый",
+          "description": "Реализуйте ParseTimeoutSeconds(raw string) (time.Duration, error). Пустая строка означает 30 секунд. Иначе разберите целое число секунд от 1 до 300 включительно и верните его как time.Duration. При ошибке возвращайте 0 и ошибку.",
+          "starter": "package solution\n\nimport \"time\"\n\nfunc ParseTimeoutSeconds(raw string) (time.Duration, error) {\n    // Разберите секунды и проверьте диапазон.\n    return 0, nil\n}\n",
+          "hint": "Пустую строку обработайте до strconv.Atoi; секунды умножайте на time.Second только после проверки диапазона.",
+          "solution": "package solution\n\nimport (\n    \"fmt\"\n    \"strconv\"\n    \"time\"\n)\n\nfunc ParseTimeoutSeconds(raw string) (time.Duration, error) {\n    if raw == \"\" {\n        return 30 * time.Second, nil\n    }\n    seconds, err := strconv.Atoi(raw)\n    if err != nil || seconds < 1 || seconds > 300 {\n        return 0, fmt.Errorf(\"invalid timeout %q\", raw)\n    }\n    return time.Duration(seconds) * time.Second, nil\n}\n",
+          "tests": "package solution\n\nimport (\n    \"testing\"\n    \"time\"\n)\n\nfunc TestParseTimeoutSecondsExample(t *testing.T) {\n    got, err := ParseTimeoutSeconds(\"45\")\n    if err != nil || got != 45*time.Second {\n        t.Fatalf(\"ParseTimeoutSeconds = %v, %v; want 45s, nil\", got, err)\n    }\n}\n"
+        },
+        {
+          "id": "parse-port-number",
+          "title": "Разбор номера порта",
+          "difficulty": "Базовый",
+          "description": "Реализуйте ParsePort(value string) (int, error). Пустая строка означает значение по умолчанию 8080. Иначе разберите целое число и проверьте диапазон 1–65535. При ошибке возвращайте 0 и ненулевую ошибку.",
+          "starter": "package solution\n\nfunc ParsePort(value string) (int, error) {\n    // Разберите и проверьте порт.\n    return 0, nil\n}\n",
+          "hint": "Пустую строку обработайте до strconv.Atoi. Диапазон порта — от 1 до 65535 включительно.",
+          "solution": "package solution\n\nimport (\n    \"fmt\"\n    \"strconv\"\n)\n\nfunc ParsePort(value string) (int, error) {\n    if value == \"\" {\n        return 8080, nil\n    }\n    port, err := strconv.Atoi(value)\n    if err != nil || port < 1 || port > 65535 {\n        return 0, fmt.Errorf(\"invalid port %q\", value)\n    }\n    return port, nil\n}\n",
+          "tests": "package solution\n\nimport \"testing\"\n\nfunc TestParsePortExample(t *testing.T) {\n    got, err := ParsePort(\"3000\")\n    if err != nil || got != 3000 {\n        t.Fatalf(\"ParsePort = %d, %v; want 3000, nil\", got, err)\n    }\n}\n"
+        },
+        {
+          "id": "config-value-fallback",
+          "title": "Значение конфига с fallback",
+          "difficulty": "Базовый",
+          "description": "Реализуйте ConfigValue(values map[string]string, key, fallback string) string. Если ключ присутствует в map, верните его значение даже если оно пустое. Если ключа нет (включая nil map), верните fallback.",
+          "starter": "package solution\n\nfunc ConfigValue(values map[string]string, key, fallback string) string {\n    // Различайте отсутствие ключа и пустое значение.\n    return fallback\n}\n",
+          "hint": "Используйте чтение с двумя результатами: value, ok := values[key].",
+          "solution": "package solution\n\nfunc ConfigValue(values map[string]string, key, fallback string) string {\n    if value, ok := values[key]; ok {\n        return value\n    }\n    return fallback\n}\n",
+          "tests": "package solution\n\nimport \"testing\"\n\nfunc TestConfigValueExample(t *testing.T) {\n    if got := ConfigValue(map[string]string{\"PORT\": \"3000\"}, \"PORT\", \"8080\"); got != \"3000\" {\n        t.Fatalf(\"ConfigValue = %q, want 3000\", got)\n    }\n}\n"
+        }
+      ]
     },
     {
       "id": "go-service-lifecycle",
@@ -11642,7 +12164,39 @@
             "explanation": "Hijacked-соединения, включая типичные WebSocket-соединения, не управляются Shutdown автоматически."
           }
         ]
-      }
+      },
+      "exercises": [
+        {
+          "id": "remaining-drain-time",
+          "title": "Остаток бюджета остановки",
+          "difficulty": "Базовый",
+          "description": "Реализуйте RemainingDrainTime(startedAt, now time.Time, budget time.Duration) time.Duration: верните budget минус прошедшее время (now.Sub(startedAt)), но не ниже нуля. Нулевой или отрицательный budget даёт 0.",
+          "starter": "package solution\n\nimport \"time\"\n\nfunc RemainingDrainTime(startedAt, now time.Time, budget time.Duration) time.Duration {\n    // Вычислите остаток бюджета.\n    return 0\n}\n",
+          "hint": "Если budget <= 0, верните 0. Иначе остаток ограничен снизу нулём.",
+          "solution": "package solution\n\nimport \"time\"\n\nfunc RemainingDrainTime(startedAt, now time.Time, budget time.Duration) time.Duration {\n    if budget <= 0 {\n        return 0\n    }\n    remaining := budget - now.Sub(startedAt)\n    if remaining < 0 {\n        return 0\n    }\n    return remaining\n}\n",
+          "tests": "package solution\n\nimport (\n    \"testing\"\n    \"time\"\n)\n\nfunc TestRemainingDrainExample(t *testing.T) {\n    start := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)\n    got := RemainingDrainTime(start, start.Add(3*time.Second), 10*time.Second)\n    if got != 7*time.Second {\n        t.Fatalf(\"RemainingDrainTime = %v, want 7s\", got)\n    }\n}\n"
+        },
+        {
+          "id": "validate-shutdown-timeout",
+          "title": "Проверка тайм-аута остановки",
+          "difficulty": "Базовый",
+          "description": "Реализуйте ValidateShutdownTimeout(timeout time.Duration) error. Положительный тайм-аут верните nil. Нулевой или отрицательный — ненулевую ошибку через errors.New.",
+          "starter": "package solution\n\nimport \"time\"\n\nfunc ValidateShutdownTimeout(timeout time.Duration) error {\n    // Проверьте знак тайм-аута.\n    return nil\n}\n",
+          "hint": "Shutdown с отдельным контекстом требует именно положительного бюджета времени.",
+          "solution": "package solution\n\nimport (\n    \"errors\"\n    \"time\"\n)\n\nfunc ValidateShutdownTimeout(timeout time.Duration) error {\n    if timeout <= 0 {\n        return errors.New(\"shutdown timeout must be positive\")\n    }\n    return nil\n}\n",
+          "tests": "package solution\n\nimport (\n    \"testing\"\n    \"time\"\n)\n\nfunc TestValidateShutdownExample(t *testing.T) {\n    if err := ValidateShutdownTimeout(5 * time.Second); err != nil {\n        t.Fatalf(\"positive timeout rejected: %v\", err)\n    }\n}\n"
+        },
+        {
+          "id": "wait-for-shutdown",
+          "title": "Ожидание завершения или отмены",
+          "difficulty": "Средний",
+          "description": "Реализуйте WaitForShutdown(ctx context.Context, done <-chan struct{}) error. Если канал done закрылся или получил значение, верните nil. Если первым сработал ctx.Done(), верните точно ctx.Err().",
+          "starter": "package solution\n\nimport \"context\"\n\nfunc WaitForShutdown(ctx context.Context, done <-chan struct{}) error {\n    // Выберите завершение или отмену.\n    return nil\n}\n",
+          "hint": "Один select: ветка done возвращает nil, ветка ctx.Done возвращает ctx.Err().",
+          "solution": "package solution\n\nimport \"context\"\n\nfunc WaitForShutdown(ctx context.Context, done <-chan struct{}) error {\n    select {\n    case <-done:\n        return nil\n    case <-ctx.Done():\n        return ctx.Err()\n    }\n}\n",
+          "tests": "package solution\n\nimport (\n    \"context\"\n    \"testing\"\n)\n\nfunc TestWaitForShutdownExample(t *testing.T) {\n    done := make(chan struct{}, 1)\n    done <- struct{}{}\n    if err := WaitForShutdown(context.Background(), done); err != nil {\n        t.Fatalf(\"WaitForShutdown = %v, want nil\", err)\n    }\n}\n"
+        }
+      ]
     },
     {
       "id": "go-modules-packages",
@@ -11903,7 +12457,39 @@
             "explanation": "Модуль описывает набор пакетов и их зависимости; пакет обычно соответствует каталогу исходных файлов."
           }
         ]
-      }
+      },
+      "exercises": [
+        {
+          "id": "parse-major-suffix",
+          "title": "Суффикс версии модуля",
+          "difficulty": "Средний",
+          "description": "Реализуйте ParseMajorSuffix(path string) (int, bool). Если путь заканчивается на /vN, где N — положительное целое число, верните N и true. Иначе верните 0 и false.",
+          "starter": "package solution\n\nfunc ParseMajorSuffix(path string) (int, bool) {\n    // Найдите последний сегмент и разберите число после v.\n    return 0, false\n}\n",
+          "hint": "Возьмите сегмент после последнего слэша, проверьте префикс v и разбейте остаток через strconv.Atoi; число должно быть от 1.",
+          "solution": "package solution\n\nimport (\n    \"strconv\"\n    \"strings\"\n)\n\nfunc ParseMajorSuffix(path string) (int, bool) {\n    segment := path[strings.LastIndex(path, \"/\")+1:]\n    if !strings.HasPrefix(segment, \"v\") {\n        return 0, false\n    }\n    major, err := strconv.Atoi(segment[1:])\n    if err != nil || major < 1 {\n        return 0, false\n    }\n    return major, true\n}\n",
+          "tests": "package solution\n\nimport \"testing\"\n\nfunc TestParseMajorSuffixExample(t *testing.T) {\n    got, ok := ParseMajorSuffix(\"github.com/example/app/v2\")\n    if !ok || got != 2 {\n        t.Fatalf(\"ParseMajorSuffix = %d, %t; want 2, true\", got, ok)\n    }\n}\n"
+        },
+        {
+          "id": "is-exported-name",
+          "title": "Экспортируемое имя",
+          "difficulty": "Базовый",
+          "description": "Реализуйте IsExportedName(name string) bool через готовую проверку go/ast: экспортируемыми считайте имена, начинающиеся с заглавной буквы по правилам Unicode.",
+          "starter": "package solution\n\nfunc IsExportedName(name string) bool {\n    // Используйте ast.IsExported.\n    return false\n}\n",
+          "hint": "Импортируйте go/ast и верните ast.IsExported(name).",
+          "solution": "package solution\n\nimport \"go/ast\"\n\nfunc IsExportedName(name string) bool {\n    return ast.IsExported(name)\n}\n",
+          "tests": "package solution\n\nimport \"testing\"\n\nfunc TestIsExportedExample(t *testing.T) {\n    if !IsExportedName(\"User\") {\n        t.Fatal(\"User reported unexported\")\n    }\n}\n"
+        },
+        {
+          "id": "valid-module-path",
+          "title": "Проверка пути модуля",
+          "difficulty": "Средний",
+          "description": "Реализуйте ValidModulePath(path string) bool по учебным правилам: путь непустой, без пробелов и обратных слэшей, содержит точку, не начинается и не заканчивается точкой или слэшем, не содержит \"//\" и \"..\".",
+          "starter": "package solution\n\nfunc ValidModulePath(path string) bool {\n    // Проверьте все правила строки.\n    return false\n}\n",
+          "hint": "Правила удобно проверять последовательно через strings.Contains и проверку первого/последнего символа.",
+          "solution": "package solution\n\nimport \"strings\"\n\nfunc ValidModulePath(path string) bool {\n    if path == \"\" || strings.ContainsAny(path, \" \\\\\") {\n        return false\n    }\n    if !strings.Contains(path, \".\") || strings.Contains(path, \"//\") || strings.Contains(path, \"..\") {\n        return false\n    }\n    first := path[0]\n    last := path[len(path)-1]\n    if first == '.' || first == '/' || last == '.' || last == '/' {\n        return false\n    }\n    return true\n}\n",
+          "tests": "package solution\n\nimport \"testing\"\n\nfunc TestValidModulePathExample(t *testing.T) {\n    if !ValidModulePath(\"github.com/example/app\") {\n        t.Fatal(\"normal module path rejected\")\n    }\n}\n"
+        }
+      ]
     },
     {
       "id": "go-http-client",
@@ -12146,7 +12732,39 @@
             "explanation": "Тело нужно закрывать на всех путях после успешного Do; возможность переиспользования зависит от прочтения тела и транспорта."
           }
         ]
-      }
+      },
+      "exercises": [
+        {
+          "id": "limit-text-utf8",
+          "title": "Обрезка текста по байтам",
+          "difficulty": "Средний",
+          "description": "Реализуйте LimitText(s string, maxBytes int) string. Если maxBytes <= 0 или s помещается в лимит, верните s как есть при maxBytes>0 и пустую строку при maxBytes<=0. Иначе обрежьте строку по границе руны так, чтобы результат не превышал maxBytes байтов.",
+          "starter": "package solution\n\nfunc LimitText(s string, maxBytes int) string {\n    // Обрезайте по границам рун.\n    return s\n}\n",
+          "hint": "Идите по рунам через range и останавливайтесь перед руной, которая выведет длину за лимит.",
+          "solution": "package solution\n\nfunc LimitText(s string, maxBytes int) string {\n    if maxBytes <= 0 {\n        return \"\"\n    }\n    if len(s) <= maxBytes {\n        return s\n    }\n    end := 0\n    for i := range s {\n        if i > maxBytes {\n            break\n        }\n        end = i\n    }\n    if end > maxBytes {\n        end = maxBytes\n    }\n    return s[:end]\n}\n",
+          "tests": "package solution\n\nimport \"testing\"\n\nfunc TestLimitTextExample(t *testing.T) {\n    if got := LimitText(\"hello world\", 5); got != \"hello\" {\n        t.Fatalf(\"LimitText = %q, want hello\", got)\n    }\n}\n"
+        },
+        {
+          "id": "fetch-status-text",
+          "title": "GET со статусом и телом",
+          "difficulty": "Средний",
+          "description": "Реализуйте FetchStatusText(ctx context.Context, url string) (int, string, error). Выполните GET с переданным контекстом и клиент http.DefaultClient. Прочитайте не более 4096 байтов тела. При статусе 200 верните статус, тело и nil. При любом другом статусе верните статус, прочитанное тело и ненулевую ошибку. Тело ответа обязательно закройте.",
+          "starter": "package solution\n\nimport (\n    \"context\"\n    \"net/http\"\n)\n\nfunc FetchStatusText(ctx context.Context, url string) (int, string, error) {\n    // Выполните запрос с контекстом.\n    return 0, \"\", nil\n}\n",
+          "hint": "Создайте запрос через http.NewRequestWithContext, выполните Do, отложите Close тела и прочитайте через io.LimitReader.",
+          "solution": "package solution\n\nimport (\n    \"context\"\n    \"fmt\"\n    \"io\"\n    \"net/http\"\n)\n\nfunc FetchStatusText(ctx context.Context, url string) (int, string, error) {\n    req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)\n    if err != nil {\n        return 0, \"\", err\n    }\n    resp, err := http.DefaultClient.Do(req)\n    if err != nil {\n        return 0, \"\", err\n    }\n    defer resp.Body.Close()\n    body, err := io.ReadAll(io.LimitReader(resp.Body, 4096))\n    if err != nil {\n        return resp.StatusCode, \"\", err\n    }\n    if resp.StatusCode != http.StatusOK {\n        return resp.StatusCode, string(body), fmt.Errorf(\"unexpected status %d\", resp.StatusCode)\n    }\n    return resp.StatusCode, string(body), nil\n}\n",
+          "tests": "package solution\n\nimport (\n    \"context\"\n    \"net/http\"\n    \"net/http/httptest\"\n    \"testing\"\n)\n\nfunc TestFetchStatusTextExample(t *testing.T) {\n    server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write([]byte(\"ok\")) }))\n    defer server.Close()\n    status, body, err := FetchStatusText(context.Background(), server.URL)\n    if err != nil || status != 200 || body != \"ok\" {\n        t.Fatalf(\"FetchStatusText = %d, %q, %v; want 200, ok, nil\", status, body, err)\n    }\n}\n"
+        },
+        {
+          "id": "fetch-limited-text",
+          "title": "GET с ограничением размера",
+          "difficulty": "Средний",
+          "description": "Реализуйте FetchLimitedText(ctx context.Context, client *http.Client, url string, limit int64) (string, error). Если client равен nil, используйте http.DefaultClient. Если limit <= 0, считайте лимит равным 1024. Прочитайте не более limit байтов (остальное можно отбросить) и верните строку при статусе 200. При другом статусе верните пустую строку и ошибку.",
+          "starter": "package solution\n\nimport (\n    \"context\"\n    \"net/http\"\n)\n\nfunc FetchLimitedText(ctx context.Context, client *http.Client, url string, limit int64) (string, error) {\n    // Выполните запрос и ограничьте чтение.\n    return \"\", nil\n}\n",
+          "hint": "Сначала нормализуйте client и limit, затем делайте запрос и читайте через io.LimitReader(resp.Body, limit).",
+          "solution": "package solution\n\nimport (\n    \"context\"\n    \"fmt\"\n    \"io\"\n    \"net/http\"\n)\n\nfunc FetchLimitedText(ctx context.Context, client *http.Client, url string, limit int64) (string, error) {\n    if client == nil {\n        client = http.DefaultClient\n    }\n    if limit <= 0 {\n        limit = 1024\n    }\n    req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)\n    if err != nil {\n        return \"\", err\n    }\n    resp, err := client.Do(req)\n    if err != nil {\n        return \"\", err\n    }\n    defer resp.Body.Close()\n    if resp.StatusCode != http.StatusOK {\n        return \"\", fmt.Errorf(\"unexpected status %d\", resp.StatusCode)\n    }\n    body, err := io.ReadAll(io.LimitReader(resp.Body, limit))\n    if err != nil {\n        return \"\", err\n    }\n    return string(body), nil\n}\n",
+          "tests": "package solution\n\nimport (\n    \"context\"\n    \"net/http\"\n    \"net/http/httptest\"\n    \"testing\"\n)\n\nfunc TestFetchLimitedExample(t *testing.T) {\n    server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write([]byte(\"hello world\")) }))\n    defer server.Close()\n    got, err := FetchLimitedText(context.Background(), nil, server.URL, 5)\n    if err != nil || got != \"hello\" {\n        t.Fatalf(\"FetchLimitedText = %q, %v; want hello, nil\", got, err)\n    }\n}\n"
+        }
+      ]
     },
     {
       "id": "structs-pointers",
@@ -12366,7 +12984,39 @@
             "explanation": "Совместная изменяемая память требует синхронизации; один указатель не создаёт защиту от гонок."
           }
         ]
-      }
+      },
+      "exercises": [
+        {
+          "id": "make-user",
+          "title": "Создание структуры User",
+          "difficulty": "Базовый",
+          "description": "Реализуйте MakeUser(name string, age int) User. Поля Name и Age уже объявлены. Если age отрицательный, положите в Age значение 0; пустое имя сохраняйте как есть — проверка имени не входит в задание.",
+          "starter": "package solution\n\ntype User struct {\n    Name string\n    Age int\n}\n\nfunc MakeUser(name string, age int) User {\n    // Создайте значение структуры.\n    return User{}\n}\n",
+          "hint": "Сначала нормализуйте age в локальной переменной, затем верните составной литерал User{...}.",
+          "solution": "package solution\n\ntype User struct {\n    Name string\n    Age int\n}\n\nfunc MakeUser(name string, age int) User {\n    if age < 0 {\n        age = 0\n    }\n    return User{Name: name, Age: age}\n}\n",
+          "tests": "package solution\n\nimport \"testing\"\n\nfunc TestMakeUserExample(t *testing.T) {\n    u := MakeUser(\"Ada\", 36)\n    if u.Name != \"Ada\" || u.Age != 36 {\n        t.Fatalf(\"MakeUser = %+v, want Ada/36\", u)\n    }\n}\n"
+        },
+        {
+          "id": "rename-user",
+          "title": "Переименование через указатель",
+          "difficulty": "Базовый",
+          "description": "Реализуйте RenameUser(u *User, name string). Если u равен nil или name пустая, ничего не меняйте и не паникуйте. Иначе присвойте u.Name значение name. Тип User объявлен в заготовке.",
+          "starter": "package solution\n\ntype User struct {\n    Name string\n    Age int\n}\n\nfunc RenameUser(u *User, name string) {\n    // Проверьте nil до разыменования.\n}\n",
+          "hint": "Ранние проверки: u == nil или name == \"\". Только после них присваивайте поле.",
+          "solution": "package solution\n\ntype User struct {\n    Name string\n    Age int\n}\n\nfunc RenameUser(u *User, name string) {\n    if u == nil || name == \"\" {\n        return\n    }\n    u.Name = name\n}\n",
+          "tests": "package solution\n\nimport \"testing\"\n\nfunc TestRenameUserExample(t *testing.T) {\n    u := &User{Name: \"Ada\"}\n    RenameUser(u, \"Grace\")\n    if u.Name != \"Grace\" {\n        t.Fatalf(\"name = %q, want Grace\", u.Name)\n    }\n}\n"
+        },
+        {
+          "id": "clone-user",
+          "title": "Независимая копия User со срезом",
+          "difficulty": "Средний",
+          "description": "Реализуйте CloneUser(u User) User. Копия должна быть независимой по срезу Tags: изменение Tags у копии не должно менять Tags оригинала. Если Tags равен nil, у копии он тоже должен остаться nil.",
+          "starter": "package solution\n\ntype User struct {\n    Name string\n    Tags []string\n}\n\nfunc CloneUser(u User) User {\n    // Скопируйте структуру и элементы среза.\n    return u\n}\n",
+          "hint": "Присваивание структуры копирует заголовок среза, но не элементы. Для ненулевого Tags выделите копию через append([]string(nil), u.Tags...).",
+          "solution": "package solution\n\ntype User struct {\n    Name string\n    Tags []string\n}\n\nfunc CloneUser(u User) User {\n    out := u\n    if u.Tags != nil {\n        out.Tags = append([]string(nil), u.Tags...)\n    }\n    return out\n}\n",
+          "tests": "package solution\n\nimport \"testing\"\n\nfunc TestCloneUserExample(t *testing.T) {\n    orig := User{Name: \"Ada\", Tags: []string{\"go\"}}\n    clone := CloneUser(orig)\n    clone.Tags[0] = \"changed\"\n    if orig.Tags[0] != \"go\" {\n        t.Fatalf(\"original tag changed to %q\", orig.Tags[0])\n    }\n}\n"
+        }
+      ]
     },
     {
       "id": "defer-resources",
@@ -12586,7 +13236,39 @@
             "explanation": "os.Exit завершает процесс без выполнения отложенных вызовов; аварии и внешнее завершение также не дают такой гарантии."
           }
         ]
-      }
+      },
+      "exercises": [
+        {
+          "id": "run-with-cleanup",
+          "title": "Работа с гарантированной очисткой",
+          "difficulty": "Базовый",
+          "description": "Реализуйте RunWithCleanup(work, cleanup func()). Гарантированно вызовите cleanup ровно один раз после work через defer. Если work равен nil, не вызывайте его, но cleanup всё равно вызовите. Если cleanup равен nil, просто выполните work.",
+          "starter": "package solution\n\nfunc RunWithCleanup(work, cleanup func()) {\n    // Отложите очистку до вызова работы.\n}\n",
+          "hint": "Сначала запланируйте defer для ненулевого cleanup, затем при ненулевом work вызовите его.",
+          "solution": "package solution\n\nfunc RunWithCleanup(work, cleanup func()) {\n    if cleanup != nil {\n        defer cleanup()\n    }\n    if work != nil {\n        work()\n    }\n}\n",
+          "tests": "package solution\n\nimport \"testing\"\n\nfunc TestRunWithCleanupOrder(t *testing.T) {\n    var events []string\n    RunWithCleanup(func() { events = append(events, \"work\") }, func() { events = append(events, \"cleanup\") })\n    if len(events) != 2 || events[0] != \"work\" || events[1] != \"cleanup\" {\n        t.Fatalf(\"events = %v, want [work cleanup]\", events)\n    }\n}\n"
+        },
+        {
+          "id": "trace-defer-order",
+          "title": "Порядок выполнения defer",
+          "difficulty": "Базовый",
+          "description": "Реализуйте TraceDeferOrder(events *[]string). Функция должна добавить в срез события ровно в порядке: \"body\", \"defer2\", \"defer1\". Используйте два defer после записи \"body\", чтобы порядок следования отложенных вызовов был обратным порядку регистрации.",
+          "starter": "package solution\n\nfunc TraceDeferOrder(events *[]string) {\n    // Запишите body и запланируйте два defer.\n}\n",
+          "hint": "Сначала append \"body\". Затем defer с append \"defer1\", затем defer с append \"defer2\": выполнится последний зарегистрированный первым.",
+          "solution": "package solution\n\nfunc TraceDeferOrder(events *[]string) {\n    *events = append(*events, \"body\")\n    defer func() {\n        *events = append(*events, \"defer1\")\n    }()\n    defer func() {\n        *events = append(*events, \"defer2\")\n    }()\n}\n",
+          "tests": "package solution\n\nimport (\n    \"reflect\"\n    \"testing\"\n)\n\nfunc TestTraceDeferOrderExample(t *testing.T) {\n    var events []string\n    TraceDeferOrder(&events)\n    want := []string{\"body\", \"defer2\", \"defer1\"}\n    if !reflect.DeepEqual(events, want) {\n        t.Fatalf(\"events = %v, want %v\", events, want)\n    }\n}\n"
+        },
+        {
+          "id": "recover-value",
+          "title": "Перехват panic через defer и recover",
+          "difficulty": "Средний",
+          "description": "Реализуйте RecoverValue(fn func() int) (value int, ok bool). Если fn возвращает значение без panic, верните это значение и true. Если fn паникует, остановите panic через defer/recover и верните 0 и false.",
+          "starter": "package solution\n\nfunc RecoverValue(fn func() int) (value int, ok bool) {\n    // Запланируйте recover и вызовите fn.\n    return 0, false\n}\n",
+          "hint": "В deferred anonymous function вызовите recover; если он не nil, присвойте именованным результатам 0 и false.",
+          "solution": "package solution\n\nfunc RecoverValue(fn func() int) (value int, ok bool) {\n    defer func() {\n        if recover() != nil {\n            value = 0\n            ok = false\n        }\n    }()\n    value = fn()\n    ok = true\n    return value, ok\n}\n",
+          "tests": "package solution\n\nimport \"testing\"\n\nfunc TestRecoverValueExample(t *testing.T) {\n    value, ok := RecoverValue(func() int { return 42 })\n    if !ok || value != 42 {\n        t.Fatalf(\"RecoverValue = %d, %t; want 42, true\", value, ok)\n    }\n}\n"
+        }
+      ]
     },
     {
       "id": "pg-write-data",
@@ -13370,7 +14052,39 @@
             "explanation": "TLS не заменяет проверку личности, прав доступа, конфигурации прокси и защиту данных в приложении."
           }
         ]
-      }
+      },
+      "exercises": [
+        {
+          "id": "valid-session-token",
+          "title": "Полная проверка сессии",
+          "difficulty": "Средний",
+          "description": "Реализуйте ValidSessionToken(token string, expiresAt, now time.Time) bool: верните true только при непустом токене и now строго раньше expiresAt.",
+          "starter": "package solution\n\nimport \"time\"\n\nfunc ValidSessionToken(token string, expiresAt, now time.Time) bool {\n    // Проверьте токен и срок.\n    return false\n}\n",
+          "hint": "Обе проверки нужны одновременно: token != \"\" и now.Before(expiresAt).",
+          "solution": "package solution\n\nimport \"time\"\n\nfunc ValidSessionToken(token string, expiresAt, now time.Time) bool {\n    return token != \"\" && now.Before(expiresAt)\n}\n",
+          "tests": "package solution\n\nimport (\n    \"testing\"\n    \"time\"\n)\n\nfunc TestValidSessionTokenExample(t *testing.T) {\n    now := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)\n    if !ValidSessionToken(\"tok\", now.Add(time.Hour), now) {\n        t.Fatal(\"valid session was rejected\")\n    }\n}\n"
+        },
+        {
+          "id": "parse-bearer-token",
+          "title": "Разбор Bearer-токена",
+          "difficulty": "Базовый",
+          "description": "Реализуйте ParseBearerToken(header string) (string, bool). Принимайте только схему точно \"Bearer\", один пробел и непустой токен без пробелов. Всё остальное — пустая строка и false.",
+          "starter": "package solution\n\nfunc ParseBearerToken(header string) (string, bool) {\n    // Проверьте префикс и токен.\n    return \"\", false\n}\n",
+          "hint": "Проверьте strings.HasPrefix(header, \"Bearer \"), затем токен не должен быть пустым или содержать пробел.",
+          "solution": "package solution\n\nimport \"strings\"\n\nfunc ParseBearerToken(header string) (string, bool) {\n    token, found := strings.CutPrefix(header, \"Bearer \")\n    if !found || token == \"\" || strings.Contains(token, \" \") {\n        return \"\", false\n    }\n    return token, true\n}\n",
+          "tests": "package solution\n\nimport \"testing\"\n\nfunc TestParseBearerExample(t *testing.T) {\n    token, ok := ParseBearerToken(\"Bearer abc\")\n    if !ok || token != \"abc\" {\n        t.Fatalf(\"ParseBearerToken = %q, %t; want abc, true\", token, ok)\n    }\n}\n"
+        },
+        {
+          "id": "session-not-expired",
+          "title": "Сессия ещё действительна",
+          "difficulty": "Базовый",
+          "description": "Реализуйте SessionNotExpired(expiresAt, now time.Time) bool: верните true только если now строго раньше expiresAt. Равенство моментов считайте истёкшей сессией.",
+          "starter": "package solution\n\nimport \"time\"\n\nfunc SessionNotExpired(expiresAt, now time.Time) bool {\n    // Сравните моменты времени.\n    return false\n}\n",
+          "hint": "Используйте now.Before(expiresAt), а не ручное сравнение секунд.",
+          "solution": "package solution\n\nimport \"time\"\n\nfunc SessionNotExpired(expiresAt, now time.Time) bool {\n    return now.Before(expiresAt)\n}\n",
+          "tests": "package solution\n\nimport (\n    \"testing\"\n    \"time\"\n)\n\nfunc TestSessionNotExpiredExample(t *testing.T) {\n    now := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)\n    if !SessionNotExpired(now.Add(time.Hour), now) {\n        t.Fatal(\"future expiry reported expired\")\n    }\n}\n"
+        }
+      ]
     },
     {
       "id": "go-resource-authorization",
@@ -13609,7 +14323,39 @@
             "explanation": "Учебный обработчик проверяет политику доступа после установления субъекта, но не реализует проверку учётных данных."
           }
         ]
-      }
+      },
+      "exercises": [
+        {
+          "id": "can-write-resource",
+          "title": "Запись ресурса и роль viewer",
+          "difficulty": "Средний",
+          "description": "Реализуйте CanWriteResource(ownerID, userID, role string) bool. Запись разрешена владельцу с ролью не \"viewer\" и любому администратору. Пустые идентификаторы запись не дают; роль viewer не пишет даже свой ресурс.",
+          "starter": "package solution\n\nfunc CanWriteResource(ownerID, userID, role string) bool {\n    // Проверьте владельца, администратора и viewer.\n    return false\n}\n",
+          "hint": "Сначала отклоните пустые идентификаторы и роль viewer, затем разрешите владельца или admin.",
+          "solution": "package solution\n\nfunc CanWriteResource(ownerID, userID, role string) bool {\n    if ownerID == \"\" || userID == \"\" || role == \"viewer\" {\n        return false\n    }\n    return ownerID == userID || role == \"admin\"\n}\n",
+          "tests": "package solution\n\nimport \"testing\"\n\nfunc TestCanWriteResourceExample(t *testing.T) {\n    if !CanWriteResource(\"u1\", \"u1\", \"editor\") {\n        t.Fatal(\"owner editor was denied\")\n    }\n}\n"
+        },
+        {
+          "id": "can-read-resource",
+          "title": "Чтение чужого ресурса",
+          "difficulty": "Базовый",
+          "description": "Реализуйте CanReadResource(ownerID, userID, role string) bool. Разрешите чтение владельцу и роли точно \"admin\". Пустые ownerID или userID доступ не дают, даже если строки равны.",
+          "starter": "package solution\n\nfunc CanReadResource(ownerID, userID, role string) bool {\n    // Проверьте владельца и роль администратора.\n    return false\n}\n",
+          "hint": "Сначала проверьте непустые идентификаторы, затем ownerID == userID или role == \"admin\".",
+          "solution": "package solution\n\nfunc CanReadResource(ownerID, userID, role string) bool {\n    if ownerID == \"\" || userID == \"\" {\n        return false\n    }\n    return ownerID == userID || role == \"admin\"\n}\n",
+          "tests": "package solution\n\nimport \"testing\"\n\nfunc TestCanReadResourceExample(t *testing.T) {\n    if !CanReadResource(\"u1\", \"u1\", \"viewer\") {\n        t.Fatal(\"owner was denied\")\n    }\n}\n"
+        },
+        {
+          "id": "can-access-organization",
+          "title": "Доступ к организации",
+          "difficulty": "Базовый",
+          "description": "Реализуйте CanAccessOrg(userOrg, resourceOrg, role string) bool. Разрешите доступ своей организации и роли точно \"admin\". Пустые организации доступ не дают; равенство пустых строк не должно считаться совпадением.",
+          "starter": "package solution\n\nfunc CanAccessOrg(userOrg, resourceOrg, role string) bool {\n    // Проверьте организацию и роль.\n    return false\n}\n",
+          "hint": "Сначала отклоните пустые userOrg или resourceOrg, затем сравнивайте организации или роль admin.",
+          "solution": "package solution\n\nfunc CanAccessOrg(userOrg, resourceOrg, role string) bool {\n    if userOrg == \"\" || resourceOrg == \"\" {\n        return false\n    }\n    return userOrg == resourceOrg || role == \"admin\"\n}\n",
+          "tests": "package solution\n\nimport \"testing\"\n\nfunc TestCanAccessOrgExample(t *testing.T) {\n    if !CanAccessOrg(\"acme\", \"acme\", \"viewer\") {\n        t.Fatal(\"same organization was denied\")\n    }\n}\n"
+        }
+      ]
     },
     {
       "id": "pg-indexes-plans",
@@ -14093,7 +14839,39 @@
             "explanation": "Функция не публикует частичный срез, но внешние побочные эффекты не откатывает; первая наблюдённая ошибка может зависеть от порядка выполнения."
           }
         ]
-      }
+      },
+      "exercises": [
+        {
+          "id": "normalize-workers",
+          "title": "Нормализация числа воркеров",
+          "difficulty": "Базовый",
+          "description": "Реализуйте NormalizeWorkers(n int) int: значения меньше 1 превращайте в 1, больше 8 — в 8, остальные оставляйте без изменения.",
+          "starter": "package solution\n\nfunc NormalizeWorkers(n int) int {\n    // Примените нижнюю и верхнюю границы.\n    return n\n}\n",
+          "hint": "Сначала проверьте n < 1, затем n > 8.",
+          "solution": "package solution\n\nfunc NormalizeWorkers(n int) int {\n    if n < 1 {\n        return 1\n    }\n    if n > 8 {\n        return 8\n    }\n    return n\n}\n",
+          "tests": "package solution\n\nimport \"testing\"\n\nfunc TestNormalizeWorkersExample(t *testing.T) {\n    if got := NormalizeWorkers(4); got != 4 {\n        t.Fatalf(\"NormalizeWorkers(4) = %d, want 4\", got)\n    }\n}\n"
+        },
+        {
+          "id": "squares-in-order",
+          "title": "Квадраты параллельно с сохранением порядка",
+          "difficulty": "Средний",
+          "description": "Реализуйте SquaresInOrder(jobs []int) []int. Запустите горутину на каждое задание, вычислите квадрат и верните результаты строго в исходном порядке. Для пустого входа верните не-nil пустой срез.",
+          "starter": "package solution\n\nfunc SquaresInOrder(jobs []int) []int {\n    // Параллельно вычислите квадраты и расставьте по индексам.\n    return nil\n}\n",
+          "hint": "Отправляйте в канал пару (индекс, квадрат), а принимающая сторона записывает результат по индексу.",
+          "solution": "package solution\n\nfunc SquaresInOrder(jobs []int) []int {\n    type result struct {\n        index int\n        value int\n    }\n    out := make([]int, len(jobs))\n    if len(jobs) == 0 {\n        return out\n    }\n    results := make(chan result, len(jobs))\n    for i, job := range jobs {\n        go func(index, value int) {\n            results <- result{index: index, value: value * value}\n        }(i, job)\n    }\n    for range jobs {\n        r := <-results\n        out[r.index] = r.value\n    }\n    return out\n}\n",
+          "tests": "package solution\n\nimport (\n    \"reflect\"\n    \"testing\"\n)\n\nfunc TestSquaresInOrderExample(t *testing.T) {\n    got := SquaresInOrder([]int{2, 3, 4})\n    want := []int{4, 9, 16}\n    if !reflect.DeepEqual(got, want) {\n        t.Fatalf(\"SquaresInOrder = %v, want %v\", got, want)\n    }\n}\n"
+        },
+        {
+          "id": "process-with-context",
+          "title": "Пул воркеров с отменой",
+          "difficulty": "Средний",
+          "description": "Реализуйте ProcessWithContext(ctx context.Context, jobs []int, workers int) ([]int, error). Нормализуйте workers по правилам главы (1–8), вычислите квадраты пулом горутин и сохраните порядок. Перед работой проверьте ctx: если он отменён, верните nil и ctx.Err(). Пустой вход после проверки контекста верните как не-nil пустой срез и nil.",
+          "starter": "package solution\n\nimport \"context\"\n\nfunc ProcessWithContext(ctx context.Context, jobs []int, workers int) ([]int, error) {\n    // Проверьте контекст, нормализуйте workers и запустите пул.\n    return nil, nil\n}\n",
+          "hint": "Сначала ctx.Err(). Затем разошлите индексы по каналу заданий воркерам; результаты принимайте по индексу в общий срез той же длины.",
+          "solution": "package solution\n\nimport (\n    \"context\"\n    \"sync\"\n)\n\nfunc ProcessWithContext(ctx context.Context, jobs []int, workers int) ([]int, error) {\n    if err := ctx.Err(); err != nil {\n        return nil, err\n    }\n    if workers < 1 {\n        workers = 1\n    }\n    if workers > 8 {\n        workers = 8\n    }\n    out := make([]int, len(jobs))\n    if len(jobs) == 0 {\n        return out, nil\n    }\n    type result struct {\n        index int\n        value int\n    }\n    jobCh := make(chan int)\n    resultCh := make(chan result, len(jobs))\n    var wg sync.WaitGroup\n    for i := 0; i < workers; i++ {\n        wg.Add(1)\n        go func() {\n            defer wg.Done()\n            for index := range jobCh {\n                value := jobs[index]\n                resultCh <- result{index: index, value: value * value}\n            }\n        }()\n    }\n    go func() {\n        for i := range jobs {\n            jobCh <- i\n        }\n        close(jobCh)\n    }()\n    go func() {\n        wg.Wait()\n        close(resultCh)\n    }()\n    for r := range resultCh {\n        out[r.index] = r.value\n    }\n    if err := ctx.Err(); err != nil {\n        return nil, err\n    }\n    return out, nil\n}\n",
+          "tests": "package solution\n\nimport (\n    \"context\"\n    \"reflect\"\n    \"testing\"\n)\n\nfunc TestProcessWithContextExample(t *testing.T) {\n    got, err := ProcessWithContext(context.Background(), []int{2, 5}, 2)\n    if err != nil || !reflect.DeepEqual(got, []int{4, 25}) {\n        t.Fatalf(\"ProcessWithContext = %v, %v; want [4 25], nil\", got, err)\n    }\n}\n"
+        }
+      ]
     },
     {
       "id": "go-generics",
@@ -14313,7 +15091,39 @@
             "explanation": "Для интерфейсных типов важно учитывать динамический тип значения; например, срез как динамическое значение несравним."
           }
         ]
-      }
+      },
+      "exercises": [
+        {
+          "id": "first-or-zero-generic",
+          "title": "Первый элемент обобщённого среза",
+          "difficulty": "Базовый",
+          "description": "Реализуйте FirstOrZero[T any](xs []T, zero T) T: для пустого среза верните zero, иначе первый элемент.",
+          "starter": "package solution\n\nfunc FirstOrZero[T any](xs []T, zero T) T {\n    // Проверьте длину среза.\n    var empty T\n    return empty\n}\n",
+          "hint": "zero передаётся параметром именно потому, что у T нет известного нулевого литерала в общем коде.",
+          "solution": "package solution\n\nfunc FirstOrZero[T any](xs []T, zero T) T {\n    if len(xs) == 0 {\n        return zero\n    }\n    return xs[0]\n}\n",
+          "tests": "package solution\n\nimport \"testing\"\n\nfunc TestFirstOrZeroGenericExample(t *testing.T) {\n    if got := FirstOrZero([]string{\"a\", \"b\"}, \"zero\"); got != \"a\" {\n        t.Fatalf(\"FirstOrZero = %q, want a\", got)\n    }\n}\n"
+        },
+        {
+          "id": "max-ordered",
+          "title": "Максимум с ограничением Ordered",
+          "difficulty": "Средний",
+          "description": "Реализуйте Max[T Ordered](a, b T) T: верните большее из двух значений с помощью оператора >. Ограничение Ordered уже объявлено в заготовке.",
+          "starter": "package solution\n\ntype Ordered interface {\n    ~int | ~float64 | ~string\n}\n\nfunc Max[T Ordered](a, b T) T {\n    // Сравните значения.\n    return a\n}\n",
+          "hint": "Если a >= b, максимум равен a, иначе b. Для равных значений подойдёт любой из них.",
+          "solution": "package solution\n\ntype Ordered interface {\n    ~int | ~float64 | ~string\n}\n\nfunc Max[T Ordered](a, b T) T {\n    if a >= b {\n        return a\n    }\n    return b\n}\n",
+          "tests": "package solution\n\nimport \"testing\"\n\nfunc TestMaxOrderedExample(t *testing.T) {\n    if got := Max(2, 5); got != 5 {\n        t.Fatalf(\"Max(2, 5) = %d, want 5\", got)\n    }\n}\n"
+        },
+        {
+          "id": "contains-value-generic",
+          "title": "Поиск значения с comparable",
+          "difficulty": "Средний",
+          "description": "Реализуйте Contains[T comparable](xs []T, target T) bool: верните true, если target встречается в срезе.",
+          "starter": "package solution\n\nfunc Contains[T comparable](xs []T, target T) bool {\n    // Переберите элементы и сравните с target.\n    return false\n}\n",
+          "hint": "Ограничение comparable разрешает оператор == для значений T.",
+          "solution": "package solution\n\nfunc Contains[T comparable](xs []T, target T) bool {\n    for _, x := range xs {\n        if x == target {\n            return true\n        }\n    }\n    return false\n}\n",
+          "tests": "package solution\n\nimport \"testing\"\n\nfunc TestContainsExample(t *testing.T) {\n    if !Contains([]string{\"go\", \"http\"}, \"http\") {\n        t.Fatal(\"Contains did not find http\")\n    }\n}\n"
+        }
+      ]
     },
     {
       "id": "http-pagination",
@@ -14509,7 +15319,39 @@
             "explanation": "Политика отклонения дубликатов — часть явного контракта примера."
           }
         ]
-      }
+      },
+      "exercises": [
+        {
+          "id": "normalize-page-params",
+          "title": "Нормализация параметров страницы",
+          "difficulty": "Базовый",
+          "description": "Реализуйте NormalizePageParams(limit, offset int) (int, int, error). limit == 0 заменяйте на 20, limit > 100 ограничивайте 100. Отрицательные limit или offset — ошибка. При ошибке возвращайте 0, 0 и ненулевую ошибку.",
+          "starter": "package solution\n\nfunc NormalizePageParams(limit, offset int) (int, int, error) {\n    // Примените правила.\n    return 0, 0, nil\n}\n",
+          "hint": "Сначала проверьте отрицательные значения и верните ошибку через errors.New, затем нормализуйте limit.",
+          "solution": "package solution\n\nimport \"errors\"\n\nfunc NormalizePageParams(limit, offset int) (int, int, error) {\n    if limit < 0 || offset < 0 {\n        return 0, 0, errors.New(\"negative pagination parameter\")\n    }\n    if limit == 0 {\n        limit = 20\n    }\n    if limit > 100 {\n        limit = 100\n    }\n    return limit, offset, nil\n}\n",
+          "tests": "package solution\n\nimport \"testing\"\n\nfunc TestNormalizePageParamsExample(t *testing.T) {\n    limit, offset, err := NormalizePageParams(0, 0)\n    if err != nil || limit != 20 || offset != 0 {\n        t.Fatalf(\"NormalizePageParams(0,0) = %d, %d, %v\", limit, offset, err)\n    }\n}\n"
+        },
+        {
+          "id": "page-slice",
+          "title": "Страница из среза",
+          "difficulty": "Средний",
+          "description": "Реализуйте PageSlice[T any](items []T, limit, offset int) []T. Верните копию элементов items[offset:offset+limit] с обрезкой по концу среза. Если limit <= 0, offset < 0 или offset за пределами среза, верните не-nil пустой срез.",
+          "starter": "package solution\n\nfunc PageSlice[T any](items []T, limit, offset int) []T {\n    // Обрежьте диапазон и скопируйте элементы.\n    return nil\n}\n",
+          "hint": "Сначала обработайте недопустимые параметры пустым не-nil срезом, затем вычислите end через минимум.",
+          "solution": "package solution\n\nfunc PageSlice[T any](items []T, limit, offset int) []T {\n    if limit <= 0 || offset < 0 || offset >= len(items) {\n        return []T{}\n    }\n    end := offset + limit\n    if end > len(items) {\n        end = len(items)\n    }\n    return append([]T(nil), items[offset:end]...)\n}\n",
+          "tests": "package solution\n\nimport (\n    \"reflect\"\n    \"testing\"\n)\n\nfunc TestPageSliceExample(t *testing.T) {\n    got := PageSlice([]int{1, 2, 3, 4}, 2, 1)\n    if !reflect.DeepEqual(got, []int{2, 3}) {\n        t.Fatalf(\"PageSlice = %v, want [2 3]\", got)\n    }\n}\n"
+        },
+        {
+          "id": "parse-cursor",
+          "title": "Разбор курсора пагинации",
+          "difficulty": "Средний",
+          "description": "Реализуйте ParseCursor(raw string) (int, error). Пустая строка означает начало выборки: верните 0 и nil. Положительное целое число верните как есть. Всё остальное, включая отрицательные числа и нечисловой текст, — ошибка.",
+          "starter": "package solution\n\nfunc ParseCursor(raw string) (int, error) {\n    // Разберите курсор через strconv.Atoi.\n    return 0, nil\n}\n",
+          "hint": "Пустую строку обработайте до Atoi. После Atoi дополнительно проверьте value < 0.",
+          "solution": "package solution\n\nimport (\n    \"fmt\"\n    \"strconv\"\n)\n\nfunc ParseCursor(raw string) (int, error) {\n    if raw == \"\" {\n        return 0, nil\n    }\n    value, err := strconv.Atoi(raw)\n    if err != nil || value < 0 {\n        return 0, fmt.Errorf(\"invalid cursor %q\", raw)\n    }\n    return value, nil\n}\n",
+          "tests": "package solution\n\nimport \"testing\"\n\nfunc TestParseCursorExample(t *testing.T) {\n    got, err := ParseCursor(\"42\")\n    if err != nil || got != 42 {\n        t.Fatalf(\"ParseCursor(42) = %d, %v; want 42, nil\", got, err)\n    }\n}\n"
+        }
+      ]
     },
     {
       "id": "pg-optimistic-locking",
@@ -14938,7 +15780,39 @@
             "explanation": "В данном контракте успех op проверяется прежде контекста, чтобы не объявлять успешную операцию ошибкой."
           }
         ]
-      }
+      },
+      "exercises": [
+        {
+          "id": "retry-before-deadline",
+          "title": "Повтор до дедлайна",
+          "difficulty": "Базовый",
+          "description": "Реализуйте RetryBeforeDeadline(now, deadline time.Time, delay time.Duration) bool: верните true только если delay положителен и момент now+delay строго раньше deadline.",
+          "starter": "package solution\n\nimport \"time\"\n\nfunc RetryBeforeDeadline(now, deadline time.Time, delay time.Duration) bool {\n    // Проверьте бюджет до дедлайна.\n    return false\n}\n",
+          "hint": "Сначала проверьте delay > 0, затем now.Add(delay).Before(deadline).",
+          "solution": "package solution\n\nimport \"time\"\n\nfunc RetryBeforeDeadline(now, deadline time.Time, delay time.Duration) bool {\n    if delay <= 0 {\n        return false\n    }\n    return now.Add(delay).Before(deadline)\n}\n",
+          "tests": "package solution\n\nimport (\n    \"testing\"\n    \"time\"\n)\n\nfunc TestRetryBeforeDeadlineExample(t *testing.T) {\n    now := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)\n    if !RetryBeforeDeadline(now, now.Add(time.Minute), 10*time.Second) {\n        t.Fatal(\"retry within deadline was denied\")\n    }\n}\n"
+        },
+        {
+          "id": "should-retry-status",
+          "title": "Решение о повторе по статусу",
+          "difficulty": "Базовый",
+          "description": "Реализуйте ShouldRetryStatus(status int, attempts int) bool. Учтите сделанные попытки attempts (начинается с 0): повторяйте только при серверном статусе 500–599 и attempts < 3.",
+          "starter": "package solution\n\nfunc ShouldRetryStatus(status int, attempts int) bool {\n    // Проверьте диапазон статуса и бюджет.\n    return false\n}\n",
+          "hint": "Условие: status >= 500 && status < 600 && attempts < 3.",
+          "solution": "package solution\n\nfunc ShouldRetryStatus(status int, attempts int) bool {\n    return status >= 500 && status < 600 && attempts < 3\n}\n",
+          "tests": "package solution\n\nimport \"testing\"\n\nfunc TestShouldRetryStatusExample(t *testing.T) {\n    if !ShouldRetryStatus(503, 0) {\n        t.Fatal(\"503 on first attempt must be retryable\")\n    }\n}\n"
+        },
+        {
+          "id": "retry-backoff",
+          "title": "Экспоненциальный backoff с потолком",
+          "difficulty": "Средний",
+          "description": "Реализуйте RetryBackoff(attempt int) time.Duration. Попытки <= 0 дают 100 мс. Далее длительность удваивается на каждый шаг (100 мс, 200 мс, 400 мс, ...) и ограничивается сверху 2 секундами.",
+          "starter": "package solution\n\nimport \"time\"\n\nfunc RetryBackoff(attempt int) time.Duration {\n    // Вычислите экспоненту с потолком.\n    return 0\n}\n",
+          "hint": "Не сдвигайте на большое число без проверки: после attempt >= 5 значение уже упирается в потолок 2 секунды.",
+          "solution": "package solution\n\nimport \"time\"\n\nfunc RetryBackoff(attempt int) time.Duration {\n    if attempt <= 0 {\n        return 100 * time.Millisecond\n    }\n    if attempt >= 5 {\n        return 2 * time.Second\n    }\n    return (100 * time.Millisecond) << uint(attempt)\n}\n",
+          "tests": "package solution\n\nimport (\n    \"testing\"\n    \"time\"\n)\n\nfunc TestRetryBackoffExample(t *testing.T) {\n    if got := RetryBackoff(2); got != 400*time.Millisecond {\n        t.Fatalf(\"RetryBackoff(2) = %v, want 400ms\", got)\n    }\n}\n"
+        }
+      ]
     },
     {
       "id": "pg-transactional-outbox",

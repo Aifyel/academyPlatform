@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "id": "wrap-commit-error",
+  "openTests": [
+    "TestWrapCommitExample"
+  ],
+  "hiddenTests": [
+    "TestWrapCommitIs"
+  ]
+}

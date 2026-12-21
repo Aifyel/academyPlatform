@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "id": "rectangle-area",
+  "openTests": [
+    "TestRectangleAreaExample"
+  ],
+  "hiddenTests": [
+    "TestRectangleAreaEdges"
+  ]
+}

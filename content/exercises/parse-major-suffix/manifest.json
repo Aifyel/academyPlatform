@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "id": "parse-major-suffix",
+  "openTests": [
+    "TestParseMajorSuffixExample"
+  ],
+  "hiddenTests": [
+    "TestParseMajorSuffixEdges"
+  ]
+}

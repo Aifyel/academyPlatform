@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "id": "wait-any-ready",
+  "openTests": [
+    "TestWaitAnyExample"
+  ],
+  "hiddenTests": [
+    "TestWaitAnyCancelled"
+  ]
+}

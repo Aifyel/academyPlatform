@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "id": "first-or-zero-generic",
+  "openTests": [
+    "TestFirstOrZeroGenericExample"
+  ],
+  "hiddenTests": [
+    "TestFirstOrZeroGenericEdges"
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "id": "contains-value-generic",
+  "openTests": [
+    "TestContainsExample"
+  ],
+  "hiddenTests": [
+    "TestContainsEdges"
+  ]
+}

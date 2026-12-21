@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "id": "wait-for-shutdown",
+  "openTests": [
+    "TestWaitForShutdownExample"
+  ],
+  "hiddenTests": [
+    "TestWaitForShutdownCancelled"
+  ]
+}

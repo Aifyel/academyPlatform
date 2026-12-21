@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {lessonExercises} from '../shared/lesson-exercises.js';
 import assert from 'node:assert/strict';
 import {readFileSync,mkdtempSync,writeFileSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
@@ -17,7 +18,7 @@ test('parameterized queries lesson is linked, validates, registers practice and 
  assert.ok(catalog.modules.find(m=>m.id==='go-database').lessons.includes('go-parameterized-queries'));
  assert.deepEqual(catalog.modules.find(m=>m.id==='go-database').lessons,['go-database-sql','go-database-transactions','go-parameterized-queries']);
  assert.deepEqual(validateCatalog(catalog),[]);
- const e=lesson.exercise,registry=loadExercise(e.id,catalog);
+ const e=lessonExercises(lesson)[0],registry=loadExercise(e.id,catalog);
  assert.equal(e.id,'build-name-query');assert.equal(e.tests,registry.open);
  assert.deepEqual(registry.openTests,['TestBuildNameQueryExamples']);
  assert.deepEqual(registry.hiddenTests,['TestBuildNameQueryValidation','TestBuildNameQueryInjection']);
@@ -36,8 +37,8 @@ const runGo=(files)=>{const dir=mkdtempSync(join(tmpdir(),'academy-param-'));try
  }finally{rmSync(dir,{recursive:true,force:true})}};
 
 test('trusted exercise solution passes open and hidden tests; concatenation implementation is rejected',{skip:!process.env.ACADEMY_TEST_GO},()=>{
- const registry=loadExercise(lesson.exercise.id,catalog);
- const good=runGo({'solution.go':lesson.exercise.solution,'open_test.go':registry.open,'hidden_test.go':registry.hidden});
+ const registry=loadExercise(lessonExercises(lesson)[0].id,catalog);
+ const good=runGo({'solution.go':lessonExercises(lesson)[0].solution,'open_test.go':registry.open,'hidden_test.go':registry.hidden});
  assert.equal(good.status,0,`${good.error||''}\n${good.stdout}\n${good.stderr}`);
  const wrong=`package solution
 import ("errors";"fmt")
@@ -75,7 +76,7 @@ test('new lesson exposes no answers and persists quiz and exercise draft through
  const req=async(path,method='GET',body)=>{const r=await fetch(base+path,{method,headers:body?{'content-type':'application/json',origin:base}:{},body:body?JSON.stringify(body):undefined});assert.ok(r.ok,`${path}: ${r.status}`);return r.json()};
  try{
   const published=(await req('/api/catalog')).lessons.find(l=>l.id===lesson.id);
-  assert.ok(published);assert.equal(published.exercise.solution,undefined);
+  assert.ok(published);assert.equal(lessonExercises(published)[0].solution,undefined);
   assert.ok(published.quiz.questions.every(q=>!('answer' in q)&&!('explanation' in q)));
   const answers=lesson.quiz.questions.map(q=>({id:q.id,answer:q.answer}));
   const quizResult=await req(`/api/lessons/${lesson.id}/quiz`,'POST',{revision:lesson.quiz.revision,answers});
@@ -83,10 +84,10 @@ test('new lesson exposes no answers and persists quiz and exercise draft through
   await req('/api/drafts/build-name-query','PUT',{code:'package solution',version:0});
   const backup=await req('/api/backup');
   assert.ok(backup.data.lesson_quiz_passes.some(p=>p.lesson===lesson.id));
-  assert.ok(backup.data.drafts.some(d=>d.exercise==='build-name-query'));
+  assert.ok(backup.data.drafts.some(d=>lessonExercises(d)[0]==='build-name-query'));
   await req('/api/backup/import','POST',backup);
   const state=await req('/api/state');
   assert.equal(state.progress.find(p=>p.lesson===lesson.id).quiz_passed,1);
-  assert.equal(state.drafts.find(d=>d.exercise==='build-name-query').code,'package solution');
+  assert.equal(state.drafts.find(d=>lessonExercises(d)[0]==='build-name-query').code,'package solution');
  }finally{await new Promise(r=>app.server.close(r));await app.closeLabs();app.db.close()}
 });

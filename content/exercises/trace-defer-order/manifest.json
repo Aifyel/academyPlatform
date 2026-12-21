@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "id": "trace-defer-order",
+  "openTests": [
+    "TestTraceDeferOrderExample"
+  ],
+  "hiddenTests": [
+    "TestTraceDeferOrderAppends"
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "id": "remaining-drain-time",
+  "openTests": [
+    "TestRemainingDrainExample"
+  ],
+  "hiddenTests": [
+    "TestRemainingDrainEdges"
+  ]
+}

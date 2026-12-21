@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "id": "max-ordered",
+  "openTests": [
+    "TestMaxOrderedExample"
+  ],
+  "hiddenTests": [
+    "TestMaxOrderedTypes"
+  ]
+}
