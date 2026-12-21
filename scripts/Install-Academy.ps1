@@ -22,8 +22,10 @@ $DeliveryRoot = Split-Path -Parent $PSScriptRoot
 if (-not $Source) { $Source = $DeliveryRoot }
 $Source = [System.IO.Path]::GetFullPath($Source)
 $destinationGiven = [bool]$Destination
-if (-not $Destination) { $Destination = Join-Path $Source 'GoBackendAcademy' }
+$DefaultDestination = [System.IO.Path]::GetFullPath((Join-Path $Source 'GoBackendAcademy').TrimEnd('\'))
+if (-not $Destination) { $Destination = $DefaultDestination }
 $Destination = [System.IO.Path]::GetFullPath($Destination.TrimEnd('\'))
+$isDefaultDestination = $Destination -eq $DefaultDestination
 $DataDirectory = Join-Path $env:LOCALAPPDATA 'GoBackendAcademy'
 
 function Test-SameOrInside([string]$Parent, [string]$Child) {
@@ -57,15 +59,15 @@ if (Test-SameOrInside $FutureData $Destination) {
 
 # Running the installer from an already installed program: nothing to copy.
 $sourceIsProgram = Test-Path -LiteralPath (Join-Path $Source 'portable.json') -PathType Leaf
-if (-not $destinationGiven -and $sourceIsProgram -and (Test-SameOrInside $Source $Destination)) {
+if ($isDefaultDestination -and $sourceIsProgram -and (Test-SameOrInside $Source $Destination)) {
   Write-Host "Программа уже установлена в этом каталоге: $Source"
   if (Confirm-Shortcut) { New-AcademyShortcut $Source }
   if ($Launch) { Start-Process (Join-Path $Source 'Start-Academy.cmd') }
   else { Write-Host 'Запуск: Start-Academy.cmd в этом каталоге (http://127.0.0.1:3001).' }
   return
 }
-if (Test-SameOrInside $Source $Destination) {
-  throw 'Каталог установки не должен находиться внутри источника, если не задан явно рядом с установщиком. Укажите -Destination вне источника.'
+if ((Test-SameOrInside $Source $Destination) -and -not $isDefaultDestination) {
+  throw 'Каталог установки не должен находиться внутри папки установщика, кроме штатной подпапки GoBackendAcademy. Укажите -Destination вне источника или не задавайте -Destination.'
 }
 if (Test-SameOrInside $Destination $Source) {
   throw 'Источник не должен находиться внутри каталога установки.'
