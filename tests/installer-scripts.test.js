@@ -12,6 +12,11 @@ test('installer unpacks the setup archive or copies program files into a subfold
  assert.match(installer,/ExtractToDirectory/);
  assert.match(installer,/portable\.json/);
  assert.match(installer,/Join-Path \$Source 'GoBackendAcademy'/);
+ // Штатная подпапка рядом с установщиком разрешена: запрет «внутри источника» её не касается.
+ assert.match(installer,/\$DefaultDestination/);
+ assert.match(installer,/\$isDefaultDestination/);
+ assert.match(installer,/Test-SameOrInside \$Source \$Destination\) -and -not \$isDefaultDestination/);
+ assert.match(installer,/кроме штатной подпапки GoBackendAcademy/);
  // Проверка до перемещения: незавершённая сборка, манифест и хэш встроенного Node.js.
  assert.match(installer,/BUILD_INCOMPLETE\.txt/);
  assert.match(installer,/Get-FileHash/);
