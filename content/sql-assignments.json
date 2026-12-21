@@ -66,6 +66,28 @@
           "expected": "SELECT c.id, c.name, COALESCE(SUM(e.amount),0) AS paid_total FROM categories c LEFT JOIN expenses e ON e.category_id=c.id AND e.paid = true GROUP BY c.id, c.name ORDER BY c.id"
         }
       ]
+    },
+    {
+      "id": "sql-latest-task-event",
+      "title": "Последнее событие каждой задачи",
+      "description": "Таблицы tasks(id integer PRIMARY KEY, title text NOT NULL) и task_events(id integer PRIMARY KEY, task_id integer NOT NULL REFERENCES tasks(id), occurred_at timestamptz NOT NULL, status text NOT NULL). Для каждой задачи верните id и title задачи, а также id последнего события под именем event_id и его status. Последнее событие определяется максимальным occurred_at; при совпадении времени выбирается событие с большим id. Задачи без событий включите: event_id и status для них должны быть NULL. Выведите столбцы именно в этом порядке и с указанными именами; строки отсортируйте по id задачи по возрастанию. Учитывайте все статусы и не предполагайте, что максимальный id имеет максимальное время.",
+      "starter": "SELECT id, title\nFROM tasks;",
+      "ordered": true,
+      "checkColumns": true,
+      "cases": [
+        {
+          "setup": "CREATE TABLE tasks (id integer PRIMARY KEY, title text NOT NULL); CREATE TABLE task_events (id integer PRIMARY KEY, task_id integer NOT NULL REFERENCES tasks(id), occurred_at timestamptz NOT NULL, status text NOT NULL); INSERT INTO tasks VALUES (1,'Alpha'),(2,'Beta'),(3,'No events'),(4,'Alpha'); INSERT INTO task_events VALUES (1,1,'2026-01-01 00:00:00+00','open'),(2,1,'2026-01-03 00:00:00+00','done'),(3,1,'2026-01-03 00:00:00+00','reopened'),(100,1,'2025-12-31 00:00:00+00','old'),(10,2,'2026-01-01 00:00:00+00','old'),(9,2,'2026-01-02 00:00:00+00','new'),(20,4,'2026-02-01 00:00:00+00','open');",
+          "expected": "WITH ranked AS (\n  SELECT id, task_id, status,\n         ROW_NUMBER() OVER (PARTITION BY task_id ORDER BY occurred_at DESC, id DESC) AS rn\n  FROM task_events\n)\nSELECT t.id, t.title, r.id AS event_id, r.status\nFROM tasks AS t LEFT JOIN ranked AS r ON r.task_id = t.id AND r.rn = 1\nORDER BY t.id"
+        },
+        {
+          "setup": "CREATE TABLE tasks (id integer PRIMARY KEY, title text NOT NULL); CREATE TABLE task_events (id integer PRIMARY KEY, task_id integer NOT NULL REFERENCES tasks(id), occurred_at timestamptz NOT NULL, status text NOT NULL); ",
+          "expected": "WITH ranked AS (\n  SELECT id, task_id, status,\n         ROW_NUMBER() OVER (PARTITION BY task_id ORDER BY occurred_at DESC, id DESC) AS rn\n  FROM task_events\n)\nSELECT t.id, t.title, r.id AS event_id, r.status\nFROM tasks AS t LEFT JOIN ranked AS r ON r.task_id = t.id AND r.rn = 1\nORDER BY t.id"
+        },
+        {
+          "setup": "CREATE TABLE tasks (id integer PRIMARY KEY, title text NOT NULL); CREATE TABLE task_events (id integer PRIMARY KEY, task_id integer NOT NULL REFERENCES tasks(id), occurred_at timestamptz NOT NULL, status text NOT NULL); INSERT INTO tasks VALUES (9,'Repeated'),(2,'Repeated'),(7,'Empty'); INSERT INTO task_events VALUES (21,9,'2026-05-01 10:00:00+00','closed'),(22,9,'2026-05-01 10:00:00+00','open'),(11,2,'2026-04-01 00:00:00+00','closed');",
+          "expected": "WITH ranked AS (\n  SELECT id, task_id, status,\n         ROW_NUMBER() OVER (PARTITION BY task_id ORDER BY occurred_at DESC, id DESC) AS rn\n  FROM task_events\n)\nSELECT t.id, t.title, r.id AS event_id, r.status\nFROM tasks AS t LEFT JOIN ranked AS r ON r.task_id = t.id AND r.rn = 1\nORDER BY t.id"
+        }
+      ]
     }
   ]
 }
