@@ -16,7 +16,7 @@ npm start
 
 Откройте http://127.0.0.1:3001. Остановить сервер — Ctrl+C. Данные хранятся в `%LOCALAPPDATA%\GoBackendAcademy` в Windows или `~/.local/share/GoBackendAcademy` в Linux; переопределение: переменная `ACADEMY_DATA_DIR`. Удаление проекта не должно удалять эту папку.
 
-На Windows для подготовки и запуска из исходников доступны `Setup-Academy.cmd` и `Start-Academy.cmd`; они не проверены в Windows и не заменяют готовый установщик. См. INSTALL.md.
+На Windows для подготовки и запуска из исходников доступны `Setup-Academy.cmd` и `Start-Academy.cmd`; они не проверены в Windows и не заменяют готовый установщик. Пошаговая инструкция запуска — в START.md, подробности — в INSTALL.md.
 
 Для разработки: `npm run server` и во втором терминале `npm run dev`. Vite используется только для разработки и доступен в сети окружения: не публикуйте его в недоверенной сети. API запускается только на loopback. Не публикуйте API в интернет.
 
