@@ -20,10 +20,10 @@ export function BookmarkControl({lesson,bookmarked,refresh}){
  const reload=()=>run(async live=>{setError('');try{await refresh();if(live())setTarget(null)}catch(e){if(live())setError('Не удалось обновить состояние: '+e.message)}});
  return <div><button className={'bookmark-btn '+(bookmarked?'selected':'')} disabled={busy||target!==null} aria-pressed={bookmarked} onClick={()=>write(!bookmarked)}><Bookmark size={17}/> {bookmarked?'В закладках':'В закладки'}</button>{error&&<div className="plan-error" role="alert">{error} <button className="outline-btn" disabled={busy} onClick={()=>write(target)}>Повторить</button>{' '}<button className="outline-btn" disabled={busy} onClick={reload}>Обновить состояние</button></div>}</div>;
 }
-export function CompleteTheory({lesson,refresh,onComplete,completed}){
+export function CompleteTheory({lesson,refresh,onComplete,completed,nextLabel='Перейти к мини-тесту'}){
  const {busy,run}=useOperation(),[error,setError]=useState('');
  const submit=()=>run(async live=>{setError('');try{await api('/lessons/'+encodeURIComponent(lesson)+'/complete','POST',{});try{await refresh()}catch{if(live())setError('Теория отмечена, но прогресс не обновился. Повторите действие или обновите страницу.');return}if(live())onComplete()}catch(e){if(live())setError('Не удалось подтвердить отметку: '+e.message+'. Повтор не изменит существующее расписание повторений.')}});
- return <div><div className="lesson-actions"><button className="primary-btn" disabled={busy} onClick={submit}>{busy?'Сохранение…':completed?'Перейти к мини-тесту':'Отметить теорию изученной'} <ArrowRight size={16}/></button><span>Это не означает освоение темы</span></div>{error&&<p className="plan-error" role="alert">{error}</p>}</div>;
+ return <div><div className="lesson-actions"><button className="primary-btn" disabled={busy} onClick={submit}>{busy?'Сохранение…':completed?nextLabel:'Отметить теорию изученной'} <ArrowRight size={16}/></button><span>Это не означает освоение темы</span></div>{error&&<p className="plan-error" role="alert">{error}</p>}</div>;
 }
 function LegacyLessonQuiz({lesson,refresh,onDirtyChange}){
  const {busy,run}=useOperation(),[answer,setAnswer]=useState(null),[result,setResult]=useState(null),[error,setError]=useState('');
