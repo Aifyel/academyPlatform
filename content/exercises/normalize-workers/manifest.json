@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "id": "normalize-workers",
+  "openTests": [
+    "TestNormalizeWorkersExample"
+  ],
+  "hiddenTests": [
+    "TestNormalizeWorkersEdges"
+  ]
+}

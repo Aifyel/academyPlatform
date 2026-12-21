@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "id": "upper-first",
+  "openTests": [
+    "TestUpperFirstExample"
+  ],
+  "hiddenTests": [
+    "TestUpperFirstEdges"
+  ]
+}

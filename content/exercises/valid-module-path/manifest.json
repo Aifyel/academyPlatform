@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "id": "valid-module-path",
+  "openTests": [
+    "TestValidModulePathExample"
+  ],
+  "hiddenTests": [
+    "TestValidModulePathEdges"
+  ]
+}

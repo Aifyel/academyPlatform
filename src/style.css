@@ -65,3 +65,21 @@ textarea{max-width:100%}
 .sd-criteria input{flex-shrink:0;margin-top:3px}
 .sd-calculation .calc-results strong{overflow-wrap:anywhere}
 @media(max-width:760px){.lesson-route{top:56px}.sd-connect{grid-template-columns:1fr}.lesson-step-head{gap:9px}}
+
+/* Stepik-style exercise series inside a Go lesson */
+.practice-steps{min-width:0}
+.practice-steps-head{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;flex-wrap:wrap}
+.practice-steps-head>span{flex-shrink:0;border-radius:999px;background:#193143;color:#75dce9;padding:6px 10px;font-size:11px;font-weight:800}
+.practice-steps ol{display:grid;gap:8px;margin:14px 0 0;padding:0;list-style:none}
+.practice-step{display:flex;align-items:center;gap:12px;width:100%;text-align:left;border:1px solid var(--line);background:var(--input);color:var(--text);border-radius:8px;padding:11px 13px;cursor:pointer;min-width:0}
+.practice-step span{flex-shrink:0;font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.practice-step strong{flex:1;min-width:0;overflow-wrap:anywhere;font-size:13px}
+.practice-step small{flex-shrink:0;color:var(--muted);font-size:11px}
+.practice-step svg{flex-shrink:0;color:#5fd68b}
+.practice-step.active{border-color:#2b8a99;background:#193143}
+.practice-step:not(.active):hover{border-color:#356275}
+.practice-next{display:flex;align-items:center;gap:14px;margin-top:16px;min-width:0}
+.practice-next svg{flex-shrink:0;color:#5fd68b}
+.practice-next div{flex:1;min-width:0}
+.practice-next p{margin:4px 0 0}
+@media(max-width:760px){.practice-next{align-items:flex-start;flex-wrap:wrap}.practice-step small{display:none}}

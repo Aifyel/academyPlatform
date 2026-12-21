@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "id": "can-read-resource",
+  "openTests": [
+    "TestCanReadResourceExample"
+  ],
+  "hiddenTests": [
+    "TestCanReadResourceEdges"
+  ]
+}

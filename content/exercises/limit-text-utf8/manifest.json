@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "id": "limit-text-utf8",
+  "openTests": [
+    "TestLimitTextExample"
+  ],
+  "hiddenTests": [
+    "TestLimitTextEdges"
+  ]
+}

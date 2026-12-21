@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "id": "config-value-fallback",
+  "openTests": [
+    "TestConfigValueExample"
+  ],
+  "hiddenTests": [
+    "TestConfigValueEdges"
+  ]
+}

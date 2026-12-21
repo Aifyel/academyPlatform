@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "id": "query-name-handler",
+  "openTests": [
+    "TestQueryNameExample"
+  ],
+  "hiddenTests": [
+    "TestQueryNameEdges"
+  ]
+}

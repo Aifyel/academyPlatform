@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "id": "fetch-status-text",
+  "openTests": [
+    "TestFetchStatusTextExample"
+  ],
+  "hiddenTests": [
+    "TestFetchStatusTextNon200"
+  ]
+}

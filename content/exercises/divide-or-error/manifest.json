@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "id": "divide-or-error",
+  "openTests": [
+    "TestDivideExample"
+  ],
+  "hiddenTests": [
+    "TestDivideByZero"
+  ]
+}

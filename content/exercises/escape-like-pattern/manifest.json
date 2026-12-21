@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "id": "escape-like-pattern",
+  "openTests": [
+    "TestEscapeLikeExample"
+  ],
+  "hiddenTests": [
+    "TestEscapeLikeEdges"
+  ]
+}

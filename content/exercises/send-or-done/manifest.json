@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "id": "send-or-done",
+  "openTests": [
+    "TestSendOrDoneExample"
+  ],
+  "hiddenTests": [
+    "TestSendOrDoneCancelled"
+  ]
+}

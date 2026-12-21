@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {lessonExercises} from '../shared/lesson-exercises.js';
 import assert from 'node:assert/strict';
 import {readFileSync, mkdtempSync, mkdirSync, writeFileSync, copyFileSync, rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
@@ -16,7 +17,7 @@ test('integration lessons validate, link, grade and do not add exercises',()=>{
  assert.deepEqual(validateCatalog(catalog),[]);
  assert.deepEqual(catalog.modules.find(m=>m.id==='go-integrations').lessons,[...ids,'go-retry-budget']);
  for(const lesson of lessons){
-  assert.ok(lesson);assert.equal(lesson.exercise,undefined);assert.equal(lesson.exercises,undefined);
+  assert.ok(lesson);assert.equal(lessonExercises(lesson).length,3);
   const answers=lesson.quiz.questions.map(q=>({id:q.id,answer:q.answer}));
   assert.equal(gradeLessonQuiz(lesson.quiz,{revision:lesson.quiz.revision,answers}).result.passed,true);
   answers.forEach(a=>a.answer=(a.answer+1)%3);

@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "id": "fetch-limited-text",
+  "openTests": [
+    "TestFetchLimitedExample"
+  ],
+  "hiddenTests": [
+    "TestFetchLimitedNon200"
+  ]
+}

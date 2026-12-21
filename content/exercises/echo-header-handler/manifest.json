@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "id": "echo-header-handler",
+  "openTests": [
+    "TestEchoHeaderExample"
+  ],
+  "hiddenTests": [
+    "TestEchoHeaderMissing"
+  ]
+}

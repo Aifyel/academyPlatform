@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "id": "run-with-cleanup",
+  "openTests": [
+    "TestRunWithCleanupOrder"
+  ],
+  "hiddenTests": [
+    "TestRunWithCleanupNilCases"
+  ]
+}

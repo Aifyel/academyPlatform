@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "id": "can-access-organization",
+  "openTests": [
+    "TestCanAccessOrgExample"
+  ],
+  "hiddenTests": [
+    "TestCanAccessOrgEdges"
+  ]
+}

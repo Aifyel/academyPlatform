@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "id": "validate-shutdown-timeout",
+  "openTests": [
+    "TestValidateShutdownExample"
+  ],
+  "hiddenTests": [
+    "TestValidateShutdownEdges"
+  ]
+}

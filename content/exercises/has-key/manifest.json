@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "id": "has-key",
+  "openTests": [
+    "TestHasKeyExample"
+  ],
+  "hiddenTests": [
+    "TestHasKeyMissing"
+  ]
+}

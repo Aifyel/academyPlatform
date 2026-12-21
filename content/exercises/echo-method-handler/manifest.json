@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "id": "echo-method-handler",
+  "openTests": [
+    "TestEchoMethodExample"
+  ],
+  "hiddenTests": [
+    "TestEchoMethodRejected"
+  ]
+}

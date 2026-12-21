@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "id": "safe-int32",
+  "openTests": [
+    "TestSafeInt32Example"
+  ],
+  "hiddenTests": [
+    "TestSafeInt32Edges"
+  ]
+}

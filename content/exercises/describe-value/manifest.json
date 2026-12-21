@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "id": "describe-value",
+  "openTests": [
+    "TestDescribeValueExample"
+  ],
+  "hiddenTests": [
+    "TestDescribeValueTypes"
+  ]
+}

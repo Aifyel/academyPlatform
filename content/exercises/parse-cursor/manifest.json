@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "id": "parse-cursor",
+  "openTests": [
+    "TestParseCursorExample"
+  ],
+  "hiddenTests": [
+    "TestParseCursorEdges"
+  ]
+}

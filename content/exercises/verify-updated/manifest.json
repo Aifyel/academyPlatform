@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "id": "verify-updated",
+  "openTests": [
+    "TestVerifyUpdatedExample"
+  ],
+  "hiddenTests": [
+    "TestVerifyUpdatedEdges"
+  ]
+}

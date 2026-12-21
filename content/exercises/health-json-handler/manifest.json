@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "id": "health-json-handler",
+  "openTests": [
+    "TestHealthJSONExample"
+  ],
+  "hiddenTests": [
+    "TestHealthJSONMethod"
+  ]
+}

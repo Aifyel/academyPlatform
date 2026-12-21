@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "id": "recover-value",
+  "openTests": [
+    "TestRecoverValueExample"
+  ],
+  "hiddenTests": [
+    "TestRecoverValuePanic"
+  ]
+}

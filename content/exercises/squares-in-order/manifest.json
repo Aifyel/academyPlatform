@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "id": "squares-in-order",
+  "openTests": [
+    "TestSquaresInOrderExample"
+  ],
+  "hiddenTests": [
+    "TestSquaresInOrderEmpty"
+  ]
+}

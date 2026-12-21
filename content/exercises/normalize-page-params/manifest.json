@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "id": "normalize-page-params",
+  "openTests": [
+    "TestNormalizePageParamsExample"
+  ],
+  "hiddenTests": [
+    "TestNormalizePageParamsEdges"
+  ]
+}

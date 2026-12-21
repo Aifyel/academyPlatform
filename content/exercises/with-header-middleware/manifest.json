@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "id": "with-header-middleware",
+  "openTests": [
+    "TestWithHeaderExample"
+  ],
+  "hiddenTests": [
+    "TestWithHeaderMissingNextBody"
+  ]
+}

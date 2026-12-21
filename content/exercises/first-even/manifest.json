@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "id": "first-even",
+  "openTests": [
+    "TestFirstEvenExample"
+  ],
+  "hiddenTests": [
+    "TestFirstEvenEdges"
+  ]
+}

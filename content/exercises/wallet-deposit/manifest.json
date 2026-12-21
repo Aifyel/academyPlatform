@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "id": "wallet-deposit",
+  "openTests": [
+    "TestWalletDepositExample"
+  ],
+  "hiddenTests": [
+    "TestWalletDepositEdges"
+  ]
+}
