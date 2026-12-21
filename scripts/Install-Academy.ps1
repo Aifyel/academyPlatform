@@ -1,0 +1,139 @@
+# Installs the portable Academy program next to this installer: the downloaded
+# GoBackendAcademy-Setup.zip holds the program files and the launch tool at its
+# root; after unpacking, running Install-Academy.cmd (or Start-Academy.cmd)
+# here creates a GoBackendAcademy subfolder with the verified program inside.
+# No Node.js is required on a clean machine. Runtime data and logs are kept
+# next to the installed program in a sibling "data" folder (in this
+# installer's own directory by default); installations are refused inside the
+# old %LOCALAPPDATA%\GoBackendAcademy data folder, inside the future data
+# folder, or inside the source.
+param(
+  [string]$Destination = '',
+  [string]$Source = '',
+  [switch]$Launch,
+  [switch]$NoShortcut,
+  [switch]$SkipCheck,
+  [switch]$Yes
+)
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+
+$DeliveryRoot = Split-Path -Parent $PSScriptRoot
+if (-not $Source) { $Source = $DeliveryRoot }
+$Source = [System.IO.Path]::GetFullPath($Source)
+$destinationGiven = [bool]$Destination
+if (-not $Destination) { $Destination = Join-Path $Source 'GoBackendAcademy' }
+$Destination = [System.IO.Path]::GetFullPath($Destination.TrimEnd('\'))
+$DataDirectory = Join-Path $env:LOCALAPPDATA 'GoBackendAcademy'
+
+function Test-SameOrInside([string]$Parent, [string]$Child) {
+  $p = $Parent.TrimEnd('\') + '\'
+  return $Child -eq $Parent -or $Child.StartsWith($p, [System.StringComparison]::OrdinalIgnoreCase)
+}
+function New-AcademyShortcut([string]$TargetDirectory) {
+  $Desktop = [Environment]::GetFolderPath('Desktop')
+  $shell = New-Object -ComObject WScript.Shell
+  $shortcut = $shell.CreateShortcut((Join-Path $Desktop 'Go Backend Academy.lnk'))
+  $shortcut.TargetPath = Join-Path $TargetDirectory 'Start-Academy.cmd'
+  $shortcut.WorkingDirectory = $TargetDirectory
+  $shortcut.Description = 'Локальное приложение Go Backend Academy'
+  $shortcut.Save()
+  Write-Host 'Ярлык создан на рабочем столе.'
+}
+function Confirm-Shortcut {
+  if ($NoShortcut) { return $false }
+  if ($Yes.IsPresent) { return $true }
+  $answer = Read-Host 'Создать ярлык «Go Backend Academy» на рабочем столе? [y/N]'
+  return ($answer -match '^[yYдД]$')
+}
+
+if (Test-SameOrInside $DataDirectory $Destination) {
+  throw 'Каталог установки находится в старой папке данных академии. Выберите другой каталог (-Destination): данные и программа хранятся отдельно.'
+}
+$FutureData = Join-Path (Split-Path -Parent $Destination) 'data'
+if (Test-SameOrInside $FutureData $Destination) {
+  throw 'Каталог установки находится в папке данных академии. Выберите другой каталог (-Destination): данные и программа хранятся отдельно.'
+}
+
+# Running the installer from an already installed program: nothing to copy.
+$sourceIsProgram = Test-Path -LiteralPath (Join-Path $Source 'portable.json') -PathType Leaf
+if (-not $destinationGiven -and $sourceIsProgram -and (Test-SameOrInside $Source $Destination)) {
+  Write-Host "Программа уже установлена в этом каталоге: $Source"
+  if (Confirm-Shortcut) { New-AcademyShortcut $Source }
+  if ($Launch) { Start-Process (Join-Path $Source 'Start-Academy.cmd') }
+  else { Write-Host 'Запуск: Start-Academy.cmd в этом каталоге (http://127.0.0.1:3001).' }
+  return
+}
+if (Test-SameOrInside $Source $Destination) {
+  throw 'Каталог установки не должен находиться внутри источника, если не задан явно рядом с установщиком. Укажите -Destination вне источника.'
+}
+if (Test-SameOrInside $Destination $Source) {
+  throw 'Источник не должен находиться внутри каталога установки.'
+}
+if (Test-Path -LiteralPath $Destination) {
+  $existing = @(Get-ChildItem -LiteralPath $Destination -Force -ErrorAction SilentlyContinue)
+  if ($existing.Count -gt 0) { throw "Каталог уже существует и не пуст: $Destination. Установка не перезаписывает программы; выберите другой каталог или удалите старый вручную после остановки приложения." }
+}
+
+$staging = $null
+try {
+  $programSource = Join-Path $Source 'portable.json'
+  $archive = Join-Path $Source 'GoBackendAcademy-Setup.zip'
+  if (-not (Test-Path -LiteralPath $programSource -PathType Leaf) -and -not (Test-Path -LiteralPath $archive -PathType Leaf)) {
+    throw 'Рядом с установщиком не найдены ни программа (portable.json), ни архив GoBackendAcademy-Setup.zip. Распакуйте скачанный установщик полностью или укажите -Source.'
+  }
+
+  $parent = Split-Path -Parent $Destination
+  New-Item -ItemType Directory -Force -Path $parent | Out-Null
+  $staging = Join-Path $parent ('.academy-install-' + [guid]::NewGuid().ToString('N'))
+  New-Item -ItemType Directory -Path $staging | Out-Null
+
+  if (Test-Path -LiteralPath $programSource -PathType Leaf) {
+    Write-Host 'Источник: файлы программы рядом с установщиком. Проверка и копирование в соседнюю папку...'
+    $items = Get-ChildItem -LiteralPath $Source -Force | Where-Object {
+      $_.FullName -ne $Destination -and $_.FullName -ne $staging
+    }
+    foreach ($item in $items) { Copy-Item -LiteralPath $item.FullName -Destination $staging -Recurse -Force }
+  } else {
+    Write-Host 'Источник: архив GoBackendAcademy-Setup.zip. Распаковка в соседнюю папку...'
+    [System.IO.Compression.ZipFile]::ExtractToDirectory($archive, $staging)
+  }
+
+  # Verify the unpacked program before anything reaches the destination.
+  if (Test-Path -LiteralPath (Join-Path $staging 'BUILD_INCOMPLETE.txt')) {
+    throw 'Незавершённая сборка (BUILD_INCOMPLETE.txt). Используйте другой комплект поставки.'
+  }
+  $manifestPath = Join-Path $staging 'portable.json'
+  if (-not (Test-Path -LiteralPath $manifestPath -PathType Leaf)) { throw 'В поставке отсутствует portable.json.' }
+  $manifest = Get-Content -LiteralPath $manifestPath -Raw -Encoding UTF8 | ConvertFrom-Json
+  if ($manifest.format -ne 'go-backend-academy-portable') { throw 'Некорректный portable.json поставки.' }
+  $bundledNode = Join-Path $staging 'runtime\node.exe'
+  if (-not (Test-Path -LiteralPath $bundledNode -PathType Leaf)) { throw 'В поставке отсутствует встроенный Node.js (runtime\node.exe).' }
+  $actualHash = (Get-FileHash -LiteralPath $bundledNode -Algorithm SHA256).Hash.ToLowerInvariant()
+  if ($actualHash -ne ([string]$manifest.nodeSha256).ToLowerInvariant()) {
+    throw 'Встроенный Node.js не совпадает с portable.json. Комплект повреждён или подменён; установка отменена.'
+  }
+
+  if (-not $SkipCheck) {
+    Write-Host 'Проверка программы (временные данные, без ваших файлов)...'
+    $checkScript = Join-Path $staging 'scripts\check-installation.js'
+    $check = Start-Process -FilePath $bundledNode -ArgumentList @($checkScript, '--full') -WorkingDirectory $staging -NoNewWindow -Wait -PassThru
+    if ($check.ExitCode -ne 0) { throw 'Локальная проверка программы не пройдена. Установка отменена, целевой каталог не создан.' }
+  }
+
+  if (Test-Path -LiteralPath $Destination) { Remove-Item -LiteralPath $Destination -Force }
+  Move-Item -LiteralPath $staging -Destination $Destination
+  $staging = $null
+  Write-Host "Программа установлена рядом с установщиком: $Destination"
+  Write-Host 'Папку установщика с исходными файлами после проверки можно удалить; данные академии хранятся отдельно и не пострадают.'
+
+  if (Confirm-Shortcut) { New-AcademyShortcut $Destination }
+
+  if ($Launch) {
+    Start-Process (Join-Path $Destination 'Start-Academy.cmd')
+  } else {
+    Write-Host 'Запуск: Start-Academy.cmd в установленной папке (http://127.0.0.1:3001).'
+  }
+} finally {
+  if ($staging -and (Test-Path -LiteralPath $staging)) { Remove-Item -LiteralPath $staging -Recurse -Force }
+}

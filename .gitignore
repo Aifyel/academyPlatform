@@ -3,3 +3,6 @@ dist/
 *.db
 *.db-shm
 *.db-wal
+
+# Runtime data lives next to the program (server/instance-identity.js).
+/data/

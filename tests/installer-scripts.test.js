@@ -1,0 +1,40 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const read=(path)=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
+const installer=read('scripts/Install-Academy.ps1');
+const launcher=read('scripts/Start-Academy.ps1');
+const installCmd=read('Install-Academy.cmd');
+
+test('installer unpacks the setup archive or copies program files into a subfolder next to itself',()=>{
+ // Скачиваемый установщик: архив с программой и средством запуска в корне.
+ assert.match(installer,/GoBackendAcademy-Setup\.zip/);
+ assert.match(installer,/ExtractToDirectory/);
+ assert.match(installer,/portable\.json/);
+ assert.match(installer,/Join-Path \$Source 'GoBackendAcademy'/);
+ // Проверка до перемещения: незавершённая сборка, манифест и хэш встроенного Node.js.
+ assert.match(installer,/BUILD_INCOMPLETE\.txt/);
+ assert.match(installer,/Get-FileHash/);
+ assert.match(installer,/nodeSha256/);
+ // Защита данных пользователя и запрет перезаписи существующей программы.
+ assert.match(installer,/папке данных/);
+ assert.match(installer,/уже существует и не пуст/);
+ // Проверка программы перед установкой, ярлык и запуск установленного Start.
+ assert.match(installer,/check-installation\.js/);
+ assert.match(installer,/--full/);
+ assert.match(installer,/CreateShortcut/);
+ assert.match(installer,/Start-Academy\.cmd/);
+ // Временный каталог установки удаляется при любом исходе.
+ assert.match(installer,/\.academy-install-/);
+ // Повторный запуск из уже установленной программы не копирует файлы внутрь себя.
+ assert.match(installer,/уже установлена в этом каталоге/);
+});
+
+test('single launch entry point installs first when no program is present',()=>{
+ assert.match(launcher,/Install-Academy\.ps1/);
+ assert.match(launcher,/-Launch/);
+ assert.match(launcher,/portable\.json/);
+ assert.match(launcher,/package\.json/);
+ assert.match(installCmd,/scripts\\Install-Academy\.ps1/);
+ assert.match(installCmd,/powershell\.exe/);
+});

@@ -2,11 +2,17 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {mkdtempSync,mkdirSync,writeFileSync,cpSync,rmSync,appendFileSync,symlinkSync} from 'node:fs';
 import {tmpdir} from 'node:os';
-import {join} from 'node:path';
+import {join,resolve} from 'node:path';
 import {spawn,spawnSync} from 'node:child_process';
-import {instanceIdentity} from '../server/instance-identity.js';
+import {defaultDataDirectory,instanceIdentity} from '../server/instance-identity.js';
 const timeout=ms=>new Promise((_,reject)=>{const t=setTimeout(()=>reject(Error('timeout')),ms);t.unref()});
 function fixture(){const root=mkdtempSync(join(tmpdir(),'academy-identity-'));for(const dir of ['server','shared','content','dist','src'])mkdirSync(join(root,dir));for(const name of ['server/app.js','shared/x.js','content/catalog.json','dist/index.html','src/designMath.js','package.json','package-lock.json'])writeFileSync(join(root,name),name);return root}
+test('data directory lives next to the program and env override wins',()=>{const root=mkdtempSync(join(tmpdir(),'academy-data-dir-'));try{
+ assert.equal(defaultDataDirectory({},root),join(root,'data'));
+ writeFileSync(join(root,'portable.json'),'{}');
+ assert.equal(defaultDataDirectory({},root),resolve(join(root,'..','data')));
+ assert.equal(defaultDataDirectory({ACADEMY_DATA_DIR:join(root,'custom')},root),join(root,'custom'));
+}finally{rmSync(root,{recursive:true,force:true})}});
 test('identity is stable but changes with installed files, paths, runtime or data directory',()=>{const root=fixture();try{const options={root,dataDirectory:join(root,'data')};const first=instanceIdentity(options);assert.match(first,/^[a-f0-9]{64}$/);assert.equal(instanceIdentity(options),first);assert.notEqual(instanceIdentity({...options,dataDirectory:join(root,'different')}),first);assert.notEqual(instanceIdentity({...options,nodeVersion:'different'}),first);appendFileSync(join(root,'server/app.js'),' modified');assert.notEqual(instanceIdentity(options),first);writeFileSync(join(root,'server/app.js'),'server/app.js');assert.equal(instanceIdentity(options),first);writeFileSync(join(root,'dist/new.js'),'new');assert.notEqual(instanceIdentity(options),first)}finally{rmSync(root,{recursive:true,force:true})}});
 test('identity rejects symlinked application files',t=>{const root=fixture();try{try{symlinkSync(join(root,'package.json'),join(root,'content','linked'))}catch(e){if(process.platform==='win32'&&['EPERM','EACCES'].includes(e.code)){t.skip('symlink privileges unavailable');return}throw e}assert.throws(()=>instanceIdentity({root,dataDirectory:join(root,'data')}),/Ссылка/)}finally{rmSync(root,{recursive:true,force:true})}});
 test('launcher identity command matches same runtime and data directory',()=>{const dir=mkdtempSync(join(tmpdir(),'academy-identity-data-'));try{const result=spawnSync(process.execPath,['server/instance-identity.js'],{cwd:process.cwd(),env:{...process.env,ACADEMY_DATA_DIR:dir},encoding:'utf8'});assert.equal(result.status,0,result.stderr);assert.equal(result.stdout.trim(),instanceIdentity({dataDirectory:dir}))}finally{rmSync(dir,{recursive:true,force:true})}});
