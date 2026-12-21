@@ -6,6 +6,7 @@ import {createReadStream} from 'node:fs';
 import {basename,dirname,join,relative,resolve,isAbsolute} from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {defaultDataDirectory} from '../server/instance-identity.js';
+import {packPortableArchive} from '../server/portable-archive.js';
 
 const SOURCE=fileURLToPath(new URL('../',import.meta.url));
 const contained=(parent,child)=>{const rel=relative(parent,child);return rel===''||(!isAbsolute(rel)&&rel!=='..'&&!rel.startsWith('..'+(process.platform==='win32'?'\\':'/')))};
@@ -49,12 +50,12 @@ export async function assemblePortable({output,source=SOURCE,runtime=process.exe
  if(existsSync(actual))throw Error('Выходной каталог уже существует; перезапись запрещена.');
  const node=realpathSync(runtime);if(!statSync(node).isFile())throw Error('Исполняемый файл Node.js недоступен.');
  if(!Buffer.isBuffer(license)||license.length<1000||license.length>400000)throw Error('Нужна лицензия Node.js для используемой версии.');
- const fixed=['server','shared','content','dist','package.json','package-lock.json','README.md','APPLICATION_AUDIT.md','RUNNER.md','INSTALL.md','PORTABLE.md','UPDATE.md','Start-Academy.cmd','Update-Academy.cmd'];
- for(const item of fixed)checkNoLinks(join(root,item));checkNoLinks(join(root,'src','designMath.js'));for(const item of ['Start-Academy.ps1','check-installation.js','verify-server-process.js','Check-Portable.cmd','update-portable.js'])checkNoLinks(join(root,'scripts',item));
+ const fixed=['server','shared','content','dist','package.json','package-lock.json','README.md','APPLICATION_AUDIT.md','RUNNER.md','INSTALL.md','PORTABLE.md','UPDATE.md','START.md','Start-Academy.cmd','Update-Academy.cmd','Install-Academy.cmd'];
+ for(const item of fixed)checkNoLinks(join(root,item));checkNoLinks(join(root,'src','designMath.js'));for(const item of ['Start-Academy.ps1','check-installation.js','verify-server-process.js','Check-Portable.cmd','update-portable.js','Install-Academy.ps1'])checkNoLinks(join(root,'scripts',item));
  mkdirSync(actual);const marker=join(actual,'BUILD_INCOMPLETE.txt');writeFileSync(marker,'Сборка не завершена. Не запускайте файлы этого каталога.\n');const stage=join(actual,'.working');mkdirSync(stage);
  for(const item of fixed)cpSync(join(root,item),join(stage,item),{recursive:true,errorOnExist:true,force:false});
  mkdirSync(join(stage,'src'));copyFileSync(join(root,'src','designMath.js'),join(stage,'src','designMath.js'));
- mkdirSync(join(stage,'scripts'));for(const item of ['Start-Academy.ps1','check-installation.js','verify-server-process.js','update-portable.js'])copyFileSync(join(root,'scripts',item),join(stage,'scripts',item));copyFileSync(join(root,'scripts','Check-Portable.cmd'),join(stage,'Check-Portable.cmd'));
+ mkdirSync(join(stage,'scripts'));for(const item of ['Start-Academy.ps1','check-installation.js','verify-server-process.js','update-portable.js','Install-Academy.ps1'])copyFileSync(join(root,'scripts',item),join(stage,'scripts',item));copyFileSync(join(root,'scripts','Check-Portable.cmd'),join(stage,'Check-Portable.cmd'));
  mkdirSync(join(stage,'runtime'));const bundled=join(stage,'runtime','node.exe');copyFileSync(node,bundled);mkdirSync(join(stage,'licenses','nodejs'),{recursive:true});writeFileSync(join(stage,'licenses','nodejs','LICENSE'),license);
  writeFileSync(join(stage,'portable.json'),JSON.stringify({format:'go-backend-academy-portable',version:1,nodeVersion:version,nodeSha256:await sha256(bundled),runnerImage:'golang:1.26'},null,2)+'\n');
  await install(stage);if(!existsSync(join(stage,'node_modules')))throw Error('Production-зависимости отсутствуют.');await verify(stage,bundled);
@@ -63,9 +64,16 @@ export async function assemblePortable({output,source=SOURCE,runtime=process.exe
 async function main(){
  if(process.platform!=='win32'||process.arch!=='x64')throw Error('Сборка переносимой версии поддерживается только на Windows x64 с Node.js x64.');
  const [major,minor]=process.versions.node.split('.').map(Number);if(major<22||(major===22&&minor<13))throw Error('Для сборки нужен Node.js 22.13 или новее.');
- if(process.argv.length!==4||process.argv[2]!=='--out')throw Error('Использование: node scripts/assemble-portable.js --out <новый-каталог-вне-проекта>');
- if(existsSync(resolve(process.argv[3])))throw Error('Выходной каталог уже существует; перезапись запрещена.');
+ const args=process.argv.slice(2);const wantsArchive=args.includes('--archive');
+ if(args.length!==2&&!(wantsArchive&&args.length===3&&args[2]==='--archive')||args[0]!=='--out'||!args[1]||args[1].startsWith('--'))throw Error('Использование: node scripts/assemble-portable.js --out <новый-каталог-вне-проекта> [--archive]');
+ if(existsSync(resolve(args[1])))throw Error('Выходной каталог уже существует; перезапись запрещена.');
  runNpm(['run','validate:content'],SOURCE);runNpm(['run','build'],SOURCE);
- const license=await fetchNodeLicense(process.versions.node);const dir=await assemblePortable({output:process.argv[3],license});console.log(`Каталог сборки: ${dir}\nЗапуск: Start-Academy.cmd. Docker и Windows-сценарии требуют отдельной проверки.`);
+ const license=await fetchNodeLicense(process.versions.node);const dir=await assemblePortable({output:args[1],license});
+ console.log(`Каталог сборки: ${dir}`);
+ if(wantsArchive){
+  const archivePath=join(dirname(dir),'GoBackendAcademy-Setup.zip');
+  const packed=await packPortableArchive({programDir:dir,archivePath});
+  console.log(`Скачиваемый установщик: ${packed.archivePath} (${packed.files} файлов; внутри — файлы программы и средство запуска Start-Academy.cmd). Выложите этот файл в GitHub Release. После распаковки на целевом компьютере Start-Academy.cmd установит программу в соседнюю папку GoBackendAcademy и запустит её. Docker и Windows-сценарии требуют отдельной проверки.`);
+ }else console.log('Запуск: Start-Academy.cmd. Docker и Windows-сценарии требуют отдельной проверки.');
 }
 if(process.argv[1]&&pathToFileURL(resolve(process.argv[1])).href===import.meta.url)main().catch(e=>{console.error(e.message);process.exitCode=1});

@@ -1,7 +1,16 @@
-﻿# The backend listens exclusively on 127.0.0.1; never expose it or its Docker connection externally.
+# The backend listens exclusively on 127.0.0.1; never expose it or its Docker connection externally.
 $ErrorActionPreference = 'Stop'
 $Root = Split-Path -Parent $PSScriptRoot
 $Url = 'http://127.0.0.1:3001'
+# Единая точка входа: в папке поставки программы ещё нет (только архив и установщик) — сначала установка.
+if (-not (Test-Path (Join-Path $Root 'portable.json')) -and -not (Test-Path (Join-Path $Root 'package.json'))) {
+  $installer = Join-Path $PSScriptRoot 'Install-Academy.ps1'
+  if (Test-Path -LiteralPath $installer -PathType Leaf) {
+    & $installer -Launch @args
+    exit 0
+  }
+  throw 'Файлы программы рядом не найдены. Полностью распакуйте поставку или запустите Install-Academy.cmd.'
+}
 $Portable = Test-Path (Join-Path $Root 'portable.json')
 $BundledNode = Join-Path $Root 'runtime\node.exe'
 if (-not $Portable -and (Test-Path (Join-Path $Root 'runtime'))) { throw 'Не найден манифест переносимой версии. Восстановите файлы приложения.' }
