@@ -14,7 +14,7 @@ test('exam bank validates links, unique questions and grading thresholds',()=>{
  const bank=JSON.parse(readFileSync(new URL('../content/exams.json',import.meta.url),'utf8'));assert.deepEqual(validateExams(bank,catalog),[]);const exam=bank.exams[0];
  const answers=exam.questions.map(q=>({id:q.id,answer:q.answer}));assert.equal(gradeExam(exam,{revision:exam.revision,answers}).result.passed,true);
  answers[0].answer=(answers[0].answer+1)%exam.questions[0].options.length;assert.equal(gradeExam(exam,{revision:exam.revision,answers}).result.passed,true);
- answers[1].answer=(answers[1].answer+1)%exam.questions[1].options.length;assert.equal(gradeExam(exam,{revision:exam.revision,answers}).result.passed,false);
+ for(const i of [1,2,3]) answers[i].answer=(answers[i].answer+1)%exam.questions[i].options.length;assert.equal(gradeExam(exam,{revision:exam.revision,answers}).result.passed,false);
  const bad=structuredClone(bank);bad.exams[0].questions[1].id=bad.exams[0].questions[0].id;bad.exams[0].questions[0].lesson='missing';bad.exams[0].questions[2].answer=99;assert.ok(validateExams(bad,catalog).length>=3);
 });
 

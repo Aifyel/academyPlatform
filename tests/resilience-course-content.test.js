@@ -20,7 +20,7 @@ test('resilience chapters validate, sequence correctly and quizzes reject incorr
   const answers=lesson.quiz.questions.map(q=>({id:q.id,answer:q.answer}));assert.equal(gradeLessonQuiz(lesson.quiz,{revision:1,answers}).result.passed,true);
   answers.forEach(a=>a.answer=1);assert.equal(gradeLessonQuiz(lesson.quiz,{revision:1,answers}).result.passed,false);
  }
- assert.equal(blocks(outbox,'sql').length,5);assert.equal(blocks(retry,'go').length,1);
+ assert.equal(blocks(outbox,'sql').length,5);assert.equal(blocks(retry,'go').length,2);
 });
 
 test('published outbox SQL rolls back atomically and enforces lease tokens in PGlite',async()=>{

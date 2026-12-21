@@ -9924,6 +9924,20 @@
             ]
           },
           {
+            "type": "code",
+            "language": "sql",
+            "text": "BEGIN;\n\nUPDATE accounts\nSET balance = balance - 100\nWHERE id = 1 AND balance >= 100;\n\n-- Проверьте, что затронута ровно одна строка;\n-- иначе выполните ROLLBACK вместо COMMIT.\nUPDATE accounts\nSET balance = balance + 100\nWHERE id = 2;\n\nCOMMIT;"
+          },
+          {
+            "type": "paragraph",
+            "parts": [
+              {
+                "type": "text",
+                "text": "На практике границу транзакции задают до первого изменения: условное изменение с проверкой достаточности средств выполняется в той же транзакции, что и встречное. После каждого UPDATE проверяйте число затронутых строк: ноль строк означает, что условие не выполнено, и вместо COMMIT нужен ROLLBACK. Сам внешний вызов внутри такой транзакции её частью не становится и автоматически не откатывается."
+              }
+            ]
+          },
+          {
             "type": "heading",
             "level": 2,
             "text": "Ограничения и конкурентность"
@@ -9934,6 +9948,34 @@
               {
                 "type": "text",
                 "text": "NOT NULL, UNIQUE, CHECK и FOREIGN KEY применяются согласно определению схемы и возможностям PostgreSQL. Предварительный SELECT без защиты от гонки не гарантирует уникальность при параллельных запросах: используйте ограничение и обрабатывайте конфликт. Для конкурентных изменений учитывайте блокировки, изоляцию и повтор операции после подходящих ошибок."
+              }
+            ]
+          },
+          {
+            "type": "heading",
+            "level": 2,
+            "text": "Точка сохранения"
+          },
+          {
+            "type": "paragraph",
+            "parts": [
+              {
+                "type": "text",
+                "text": "SAVEPOINT создаёт промежуточную точку внутри транзакции. Откат к ней отменяет только изменения после этой точки, сохраняя сделанное раньше. Это удобно, когда один необязательный шаг может не удаться, а основная операция должна завершиться: неудавшийся шаг откатывают, затем продолжают с запасным вариантом и завершают транзакцию обычным COMMIT."
+              }
+            ]
+          },
+          {
+            "type": "code",
+            "language": "sql",
+            "text": "BEGIN;\n\nINSERT INTO orders (id, customer_id, total)\nVALUES (7, 7, 150);\n\nSAVEPOINT payment_attempt;\n\nUPDATE orders\nSET total = total - 150\nWHERE id = 7;\n\n-- Шаг не согласован: откатываем только его,\n-- не теряя уже выполненную вставку заказа.\nROLLBACK TO SAVEPOINT payment_attempt;\n\nINSERT INTO payments (id, order_id, status)\nVALUES (1, 7, 'pending');\n\nRELEASE SAVEPOINT payment_attempt;\n\nCOMMIT;"
+          },
+          {
+            "type": "paragraph",
+            "parts": [
+              {
+                "type": "text",
+                "text": "В примере изменение после точки сохранения отменено, но сам заказ и последующий платёж в статусе pending сохранены. RELEASE снимает точку сохранения; после COMMIT все зафиксированные изменения становятся видимыми одновременно."
               }
             ]
           },
@@ -15645,6 +15687,20 @@
               {
                 "type": "text",
                 "text": "Контекст передаётся в op, а ожидание между попытками прерывается отменой. До каждого вызова проверяется ctx.Err(); при успехе op возвращается nil даже при одновременно наступившей отмене. При ошибке и отменённом контексте возвращается ошибка контекста; иначе при исчерпании задержек или запрете повтора — последняя ошибка op. Функции op и retryable должны завершаться; Do не может принудительно остановить зависшую функцию. Не изменяйте delays одновременно с выполнением."
+              }
+            ]
+          },
+          {
+            "type": "code",
+            "language": "go",
+            "text": "package retry\n\nimport \"time\"\n\n// JitteredDelays builds the delays passed to Do. Each exponential delay\n// (base, 2*base, 4*base, ... capped at 2 seconds) is reduced by a random\n// fraction of up to one half, which spreads retries of many clients.\nfunc JitteredDelays(base time.Duration, attempts int, fraction func() float64) []time.Duration {\n    if attempts <= 0 {\n        return []time.Duration{}\n    }\n    delays := make([]time.Duration, attempts)\n    delay := base\n    for i := range delays {\n        current := delay\n        if current > 2*time.Second {\n            current = 2 * time.Second\n        }\n        if fraction != nil {\n            cut := time.Duration(float64(current) * 0.5 * fraction())\n            current -= cut\n        }\n        delays[i] = current\n        delay *= 2\n        if delay > 4*time.Second {\n            delay = 4 * time.Second\n        }\n    }\n    return delays\n}\n"
+          },
+          {
+            "type": "paragraph",
+            "parts": [
+              {
+                "type": "text",
+                "text": "Задержки для Do можно строить экспоненциально и разбрасывать случайным сдвигом до половины значения: множество клиентов с одинаковым базовым интервалом не повторяет попытки синхронно. Функция fraction возвращает число от 0 до 1; при nil разброс отключается, а потолок в две секунды не даёт задержке вырасти неограниченно. Случайность используется только для планирования повторов и саму операцию безопасной не делает."
               }
             ]
           },
