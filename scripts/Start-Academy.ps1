@@ -19,10 +19,10 @@ if ($Portable) {
   $node = $BundledNode
 } else {
   $nodeCommand = Get-Command node.exe -ErrorAction SilentlyContinue
-  if (-not $nodeCommand) { throw 'Node.js не найден. Запустите подготовку Setup-Academy.cmd.' }
+  if (-not $nodeCommand) { throw 'Node.js не найден. Соберите программу из исходников по INSTALL.md или используйте установщик из архива (Install-Academy.cmd).' }
   $node = $nodeCommand.Source
 }
-if (-not (Test-Path (Join-Path $Root 'dist\index.html')) -or -not (Test-Path (Join-Path $Root 'node_modules'))) { throw 'Приложение не собрано. Сначала запустите Setup-Academy.cmd.' }
+if (-not (Test-Path (Join-Path $Root 'dist\index.html')) -or -not (Test-Path (Join-Path $Root 'node_modules'))) { throw 'Приложение не собрано. Выполните npm ci и npm run build по INSTALL.md или установите программу из архива (Install-Academy.cmd).' }
 # Compare the running server with this directory, data path and runtime. This is not authentication.
 Set-Location -LiteralPath $Root
 $ExpectedIdentity = (& $node (Join-Path $Root 'server\instance-identity.js') | Out-String).Trim()
