@@ -1,7 +1,9 @@
+import {mockRunner,withOwnedInspect} from './fixtures/mock-runner-docker.js';
+const createDockerRunner=mockRunner(realCreateDockerRunner);
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile,access} from 'node:fs/promises';
-import {createDockerRunner,parseGoTest} from '../server/runner.js';
+import {createDockerRunner as realCreateDockerRunner,parseGoTest} from '../server/runner.js';
 const mockDocker=fn=>async(cmd,args,options)=>{
  if(args[0]==='--host'){
   assert.match(args[1],/^(unix|npipe):\/\//);assert.equal(options.env.DOCKER_HOST,undefined);assert.equal(options.env.DOCKER_CONTEXT,undefined);

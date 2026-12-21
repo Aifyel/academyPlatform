@@ -1,3 +1,5 @@
+import {mockRunner,withOwnedInspect} from './fixtures/mock-runner-docker.js';
+const createDockerRunner=mockRunner(realCreateDockerRunner);
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {mkdtempSync,mkdirSync,writeFileSync,rmSync,symlinkSync} from 'node:fs';
@@ -5,7 +7,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {access,readFile} from 'node:fs/promises';
 import {loadExercise,validateExerciseRegistry} from '../server/exercise-registry.js';
-import {createDockerRunner} from '../server/runner.js';
+import {createDockerRunner as realCreateDockerRunner} from '../server/runner.js';
 function fixture(){
  const root=mkdtempSync(join(tmpdir(),'academy-registry-'));const dir=join(root,'second');mkdirSync(dir);
  const catalog={lessons:[{id:'second-lesson',exercise:{id:'second'}}]};

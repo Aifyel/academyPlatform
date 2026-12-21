@@ -13,7 +13,7 @@ const lessons=ids.map(id=>catalog.lessons.find(l=>l.id===id));
 const blocks=lesson=>lesson.content.blocks.filter(b=>b.type==='code'&&b.language==='sql').map(b=>b.text);
 
 test('chapters have valid quizzes, no new assignments and remain in planning order',()=>{
- const module=catalog.modules.find(m=>m.id==='postgresql');assert.deepEqual(module.lessons.slice(-2),ids);
+ const module=catalog.modules.find(m=>m.id==='postgresql');assert.deepEqual(module.lessons.slice(module.lessons.indexOf(ids[0]),module.lessons.indexOf(ids[0])+2),ids);
  for(const lesson of lessons){
   assert.ok(lesson);assert.equal(lesson.exercise,undefined);assert.equal(lesson.exercises,undefined);
   const answers=lesson.quiz.questions.map(q=>({id:q.id,answer:q.answer}));

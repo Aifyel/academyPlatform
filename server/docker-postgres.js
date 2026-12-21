@@ -29,12 +29,13 @@ export function createDockerPostgres({runCommand=command,readyTimeout=90000,dela
  async function absentId(host,id){try{const r=await docker(host,['ps','-a','--no-trunc','--filter',`id=${id}`,'--format','{{.ID}}'],{timeout:5000,maxOutput:2000});return r.code===0&&!r.failed&&!r.timedOut&&!r.truncated&&!String(r.output||'').trim()}catch{return false}}
  // Names can be reused between operations. Never delete by name: check labels
  // and remove the exact ID reported by Docker. Labels are not authentication.
- async function removeOwned(host,name,knownId){
+ async function removeOwned(host,name,knownId,assertJournal=()=>{}){
   try{
    const inspect=await docker(host,['inspect','--format','{{.Id}} {{index .Config.Labels "academy.component"}} {{index .Config.Labels "academy.session"}}',knownId||name],{timeout:5000,maxOutput:1000});
    if(inspect.code===0&&!inspect.failed&&!inspect.timedOut&&!inspect.truncated){
     const m=/^([a-f0-9]{64}) postgres-lab (academy-pg-[a-f0-9]{24})$/.exec(String(inspect.output||'').trim());
     if(!m||m[2]!==name||(knownId&&m[1]!==knownId))return {ok:false,foreign:true};
+    assertJournal();
     const removed=await docker(host,['rm','-f',m[1]],{timeout:15000,maxOutput:2000});
     if(removed.code===0&&!removed.failed&&!removed.timedOut&&!removed.truncated)return {ok:true};
     return {ok:await absentId(host,m[1])};
@@ -48,13 +49,13 @@ export function createDockerPostgres({runCommand=command,readyTimeout=90000,dela
   if(!journal)return failure(409,'Журнал восстановления недоступен.');
   if(!acquire())return failure(409,'Лаборатория занята другим экземпляром или блокировка недоступна.',{recoveryPending:true});
   busy=true;try{const state=journalState();if(state.invalid)return failure(503,'Журнал повреждён. Проверьте Docker и папку данных вручную.',{recoveryPending:true});if(!state.record)return result(200,{ok:true});const {endpoint:host,name}=state.record;
-   const removed=await removeOwned(host,name,state.record.containerId);
+   const removed=await removeOwned(host,name,state.record.containerId,()=>journal.assertCurrent(state.record));
    if(removed.foreign)return failure(409,'Принадлежность контейнера не подтверждена. Ничего не удалено; проверьте Docker вручную.',{recoveryPending:true});
    if(!removed.ok)return failure(503,'Удаление контейнера не подтверждено.',{recoveryPending:true});
-   journal.clear();return result(200,{ok:true});
+   journal.clear(state.record);return result(200,{ok:true});
   }catch{return failure(503,'Очистка не подтверждена. Проверьте Docker и повторите.',{recoveryPending:true})}finally{release();busy=false}
  }
- async function remove(s){s.cleanupPending=true;if(journal){try{const record=journal.read();if(!record||record.endpoint!==s.host||record.name!==s.name||(record.containerId&&record.containerId!==s.containerId))return false}catch{return false}}const removed=await removeOwned(s.host,s.name,s.containerId);if(!removed.ok)return false;if(journal){try{journal.clear()}catch{return false}}if(current===s)current=null;release();return true}
+ async function remove(s){s.cleanupPending=true;let record;if(journal){try{record=journal.read();if(!record||record.endpoint!==s.host||record.name!==s.name||(record.containerId&&record.containerId!==s.containerId))return false}catch{return false}}const removed=await removeOwned(s.host,s.name,s.containerId,()=>journal?.assertCurrent(record));if(!removed.ok)return false;if(journal){try{journal.clear(record)}catch{return false}}if(current===s)current=null;release();return true}
  const verify=token=>{if(typeof token!=='string'||!tokenPattern.test(token))return failure(400,'Некорректный идентификатор сессии.');if(!current)return failure(410,'Сессия отсутствует.',{sessionEnded:true});if(current.token!==token)return failure(409,'Активна другая сессия.');return null};
  return {
   async status(){if(!current&&journal){const state=journalState();if(state.invalid)return result(200,{...recoveryStatus(),message:'Журнал временной базы повреждён. Проверьте Docker и папку данных вручную.',busy,sessionActive:false});if(state.record)return result(200,{...recoveryStatus(),...(!state.record.containerId?{identityUnbound:true,message:'Журнал не содержит ID контейнера. Переименованный контейнер может остаться незамеченным; проверьте Docker Desktop вручную перед очисткой.'}:{}),busy,sessionActive:false})}const ready=await preflight();const {host,...publicState}=ready;return result(200,{...publicState,busy,sessionActive:!!current})},

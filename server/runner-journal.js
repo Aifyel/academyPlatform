@@ -3,7 +3,7 @@ import {randomUUID} from 'node:crypto';
 import {mkdirSync,lstatSync,realpathSync,openSync,readSync,fstatSync,writeFileSync,fsyncSync,closeSync,unlinkSync,renameSync,constants} from 'node:fs';
 import {join} from 'node:path';
 
-// Journal contains only a validated endpoint, generated name and optional PostgreSQL container ID, never code or credentials.
+// Journal contains only a validated endpoint, generated name and optional Docker container ID, never code or credentials.
 export function createRunnerJournal(directory,{kind='go'}={}){
  if(!['go','postgres'].includes(kind))throw Error('Некорректный тип журнала');
  mkdirSync(directory,{recursive:true,mode:0o700});
@@ -30,17 +30,23 @@ export function createRunnerJournal(directory,{kind='go'}={}){
   if(!data||typeof data!=='object'||Array.isArray(data)||!validName(data.name)||!localEndpoint(data.endpoint))throw Error('Повреждён журнал Runner');
   const fields=Object.keys(data).sort().join(',');
   const v1=data.version===1&&fields==='endpoint,name,version';
-  const v2=kind==='postgres'&&data.version===2&&fields==='containerId,endpoint,name,version'&&typeof data.containerId==='string'&&/^[a-f0-9]{64}$/.test(data.containerId);
+  const v2=data.version===2&&fields==='containerId,endpoint,name,version'&&typeof data.containerId==='string'&&/^[a-f0-9]{64}$/.test(data.containerId);
   if(!v1&&!v2)throw Error('Повреждён журнал Runner');
   checkWork();return {endpoint:data.endpoint,name:data.name,dir:join(work,data.name),containerGone:false,...(v2?{containerId:data.containerId}:{})};
  }
+ function assertCurrent(expected){
+  if(!held)throw Error('Нет блокировки Runner');
+  const actual=read();
+  if(!actual||!expected||actual.endpoint!==expected.endpoint||actual.name!==expected.name||actual.containerId!==expected.containerId)throw Error('Журнал Runner изменился');
+ }
  return {
+  assertCurrent,
   acquire(){if(closed||held)return false;try{lock.exec('BEGIN IMMEDIATE');held=true;return true}catch(e){if(e.code==='ERR_SQLITE_ERROR'&&/locked|busy/i.test(e.message))return false;throw e}},
   release(){if(held){lock.exec('ROLLBACK');held=false}},
   read,
   start(endpoint,name){if(!held||!validName(name)||!localEndpoint(endpoint))throw Error('Нельзя зарегистрировать запуск');checkWork();const fd=openSync(journal,constants.O_CREAT|constants.O_EXCL|constants.O_WRONLY|(constants.O_NOFOLLOW||0),0o600);try{writeFileSync(fd,JSON.stringify({version:1,endpoint,name}));fsyncSync(fd)}finally{closeSync(fd)}return join(work,name)},
   bindContainer(endpoint,name,containerId){
-   if(kind!=='postgres'||!held||!localEndpoint(endpoint)||!validName(name)||typeof containerId!=='string'||!/^[a-f0-9]{64}$/.test(containerId))throw Error('Нельзя сохранить ID контейнера');
+   if(!held||!localEndpoint(endpoint)||!validName(name)||typeof containerId!=='string'||!/^[a-f0-9]{64}$/.test(containerId))throw Error('Нельзя сохранить ID контейнера');
    const current=read();if(!current||current.endpoint!==endpoint||current.name!==name||(current.containerId&&current.containerId!==containerId))throw Error('Журнал контейнера изменился');
    if(current.containerId===containerId)return;
    const tmp=join(root,'.pending-'+randomUUID()+'.part');let fd;
@@ -54,7 +60,7 @@ export function createRunnerJournal(directory,{kind='go'}={}){
    const saved=read();if(!saved||saved.endpoint!==endpoint||saved.name!==name||saved.containerId!==containerId)throw Error('Запись ID контейнера не подтверждена');
   },
   validateWork:checkWork,
-  clear(){if(!held)throw Error('Нет блокировки Runner');unlinkSync(journal)},
+  clear(expected){if(!held)throw Error('Нет блокировки Runner');if(expected)assertCurrent(expected);unlinkSync(journal)},
   close(){if(closed)return;if(held){lock.exec('ROLLBACK');held=false}lock.close();closed=true}
  };
 }

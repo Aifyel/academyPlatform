@@ -1,3 +1,4 @@
+import {mockRunner} from './fixtures/mock-runner-docker.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {existsSync, mkdtempSync, readFileSync, rmSync} from 'node:fs';
@@ -49,7 +50,7 @@ test('timeout releases inherited pipes after the direct child has exited',{skip:
 
 test('runner remains blocked until local child exits and cleanup is confirmed',{skip:process.platform==='win32',timeout:20000},async()=>{
  const {access}=await import('node:fs/promises');
- const {createDockerRunner}=await import('../server/runner.js');
+ const {createDockerRunner:realCreateDockerRunner}=await import('../server/runner.js');const createDockerRunner=mockRunner(realCreateDockerRunner);
  const dir=mkdtempSync(join(tmpdir(),'academy-cli-runner-')),marker=join(dir,'pid'),controller=new AbortController();
  let childFinished=false,cleanupCalls=0,allowCleanup=false,workdir,operation;
  const runner=createDockerRunner({runCommand:async(_program,args,options)=>{
@@ -78,7 +79,7 @@ test('runner remains blocked until local child exits and cleanup is confirmed',{
 });
 
 test('timed-out or failed image inspection is not presented as a missing image',async()=>{
- const {createDockerRunner}=await import('../server/runner.js');
+ const {createDockerRunner:realCreateDockerRunner}=await import('../server/runner.js');const createDockerRunner=mockRunner(realCreateDockerRunner);
  for(const inspection of [{code:null,timedOut:true,output:''},{code:null,failed:true,output:''},{code:null,output:''}]){
   let pulls=0;
   const runner=createDockerRunner({runCommand:async(_program,args)=>{
