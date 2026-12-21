@@ -2,9 +2,11 @@
 # GoBackendAcademy-Setup.zip holds the program files and the launch tool at its
 # root; after unpacking, running Install-Academy.cmd (or Start-Academy.cmd)
 # here creates a GoBackendAcademy subfolder with the verified program inside.
-# No Node.js is required on a clean machine. User data stays untouched in
-# %LOCALAPPDATA%\GoBackendAcademy; explicit -Destination values are still
-# refused inside that data directory or inside the source.
+# No Node.js is required on a clean machine. Runtime data and logs are kept
+# next to the installed program in a sibling "data" folder (in this
+# installer's own directory by default); installations are refused inside the
+# old %LOCALAPPDATA%\GoBackendAcademy data folder, inside the future data
+# folder, or inside the source.
 param(
   [string]$Destination = '',
   [string]$Source = '',
@@ -46,6 +48,10 @@ function Confirm-Shortcut {
 }
 
 if (Test-SameOrInside $DataDirectory $Destination) {
+  throw 'Каталог установки находится в старой папке данных академии. Выберите другой каталог (-Destination): данные и программа хранятся отдельно.'
+}
+$FutureData = Join-Path (Split-Path -Parent $Destination) 'data'
+if (Test-SameOrInside $FutureData $Destination) {
   throw 'Каталог установки находится в папке данных академии. Выберите другой каталог (-Destination): данные и программа хранятся отдельно.'
 }
 

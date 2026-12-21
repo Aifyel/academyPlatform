@@ -1,4 +1,4 @@
-﻿# The fixed Go image is downloaded only after confirmation.
+# The fixed Go image is downloaded only after confirmation.
 $ErrorActionPreference = 'Stop'
 $Root = Split-Path -Parent $PSScriptRoot
 Set-Location $Root
@@ -68,4 +68,4 @@ if ($answer -match '^[yYдД]$') {
   $shortcut.Description = 'Локальное приложение Go Backend Academy'
   $shortcut.Save()
 }
-Write-Host 'Готово. Запустите Start-Academy.cmd. Прогресс хранится отдельно в LOCALAPPDATA.'
+Write-Host 'Готово. Запустите Start-Academy.cmd. Прогресс, данные и журналы хранятся в папке data рядом с программой.'

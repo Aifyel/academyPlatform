@@ -34,7 +34,11 @@ if (Test-Academy) { Start-Process $Url; exit 0 }
 # Fail rather than open an unrelated service already listening on the port.
 $probe = New-Object System.Net.Sockets.TcpClient
 try { $probe.Connect('127.0.0.1', 3001); throw 'Порт 3001 занят другим приложением, другой версией академии или сервер ещё останавливается. Проверьте и остановите работающий сервер.' } catch [System.Net.Sockets.SocketException] { } finally { $probe.Dispose() }
-$Data = Join-Path $env:LOCALAPPDATA 'GoBackendAcademy'
+# Данные и журналы — рядом с программой: у установленной версии это папка data в каталоге установщика, у исходников — data/ каталога программы.
+if ($env:ACADEMY_DATA_DIR) { $Data = $env:ACADEMY_DATA_DIR }
+elseif ($Portable) { $Data = Join-Path (Split-Path -Parent $Root) 'data' }
+else { $Data = Join-Path $Root 'data' }
+$env:ACADEMY_DATA_DIR = $Data
 New-Item -ItemType Directory -Force -Path $Data | Out-Null
 $process = Start-Process -FilePath $node -ArgumentList 'server/index.js' -WorkingDirectory $Root -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $Data 'server.log') -RedirectStandardError (Join-Path $Data 'server-error.log')
 for ($i = 0; $i -lt 30; $i++) {
