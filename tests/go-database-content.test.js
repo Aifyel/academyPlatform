@@ -10,7 +10,7 @@ const catalog=JSON.parse(readFileSync(new URL('../content/catalog.json',import.m
 const ids=['go-database-sql','go-database-transactions'];
 const lessons=ids.map(id=>catalog.lessons.find(l=>l.id===id));
 test('database chapters link, validate, grade and do not add exercises',()=>{
- assert.deepEqual(validateCatalog(catalog),[]);assert.deepEqual(catalog.modules.find(m=>m.id==='go-database').lessons,ids);
+ assert.deepEqual(validateCatalog(catalog),[]);assert.deepEqual(catalog.modules.find(m=>m.id==='go-database').lessons,[...ids,'go-parameterized-queries']);
  for(const lesson of lessons){assert.ok(lesson);assert.equal(lesson.exercise,undefined);assert.equal(lesson.exercises,undefined);assert.ok(lesson.content.blocks.some(b=>b.type==='code'&&b.language==='go'));const answers=lesson.quiz.questions.map(q=>({id:q.id,answer:q.answer}));assert.equal(gradeLessonQuiz(lesson.quiz,{revision:lesson.quiz.revision,answers}).result.passed,true);answers.forEach(a=>a.answer=(a.answer+1)%3);assert.equal(gradeLessonQuiz(lesson.quiz,{revision:lesson.quiz.revision,answers}).result.passed,false)}
 });
 test('trusted lesson Go examples work with the fake database driver',{skip:!process.env.ACADEMY_TEST_GO},()=>{
