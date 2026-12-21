@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "id": "count-names",
+  "openTests": [
+    "TestCountNamesExamples"
+  ],
+  "hiddenTests": [
+    "TestCountNamesEdgeCases",
+    "TestCountNamesInputUnchanged",
+    "TestCountNamesIndependentResults"
+  ]
+}

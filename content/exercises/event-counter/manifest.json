@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "id": "event-counter",
+  "openTests": ["TestEventCounterExamples"],
+  "hiddenTests": ["TestEventCounterSnapshot", "TestEventCounterParallel"]
+}

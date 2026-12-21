@@ -19,22 +19,40 @@ const defaultCatalog=JSON.parse(readFileSync(new URL('../content/catalog.json',i
 
 export function command(program,args,{timeout=5000,maxOutput=MAX_OUTPUT,env=process.env,input,signal}={}) {
  return new Promise(resolve=>{
-  let output='', settled=false, timedOut=false, truncated=false,inputError=false,cancelled=false;
+  let output='',settled=false,timedOut=false,truncated=false,inputError=false,cancelled=false,childError=false;
   if(signal?.aborted)return resolve({code:null,output:'',cancelled:true});
   let child;
   try { child=spawn(program,args,{stdio:[input===undefined?'ignore':'pipe','pipe','pipe'],windowsHide:true,env}); }
   catch { return resolve({code:null,output:'Не удалось запустить Docker',failed:true}); }
-  const cancel=()=>{cancelled=true;child.kill()};
-  signal?.addEventListener('abort',cancel,{once:true});
-  if(signal?.aborted)cancel();
-  const timer=setTimeout(()=>{timedOut=true;child.kill()},timeout);
+  let timer,forceTimer,stopping=false;
+  const destroyPipes=()=>{child.stdin?.destroy();child.stdout?.destroy();child.stderr?.destroy()};
+  const stop=()=>{
+   if(stopping)return;stopping=true;
+   // A descendant can keep pipes open after the direct CLI has exited.
+   if(child.exitCode!==null||child.signalCode!==null){destroyPipes();return}
+   try{child.kill()}catch{childError=true}
+   // Escalate locally, but wait for the CLI exit before allowing Runner cleanup.
+   // This does not establish whether a Docker daemon stopped a container.
+   forceTimer=setTimeout(()=>{if(child.exitCode===null&&child.signalCode===null)try{child.kill('SIGKILL')}catch{childError=true}},1000);
+  };
+  const cancel=()=>{cancelled=true;stop()};
+  const done=result=>{if(settled)return;settled=true;clearTimeout(timer);clearTimeout(forceTimer);signal?.removeEventListener('abort',cancel);resolve({...result,output,truncated,timedOut,...(cancelled?{cancelled:true}:{}),...(inputError?{inputError:true}:{})})};
+  child.on('error',()=>{
+   childError=true;
+   // Spawn failure has no child to wait for. A later kill error must not be
+   // treated as proof that the already-started CLI has stopped.
+   if(child.pid===undefined)done({code:null,failed:true});
+  });
+  child.once('exit',()=>{if(stopping)destroyPipes()});
+  child.on('close',code=>done({code,...(childError?{failed:true}:{})}));
   const collect=value=>{if(output.length<maxOutput)output+=value.slice(0,maxOutput-output.length);if(output.length>=maxOutput)truncated=true};
   const stdoutDecoder=new StringDecoder('utf8'),stderrDecoder=new StringDecoder('utf8');
   child.stdout.on('data',chunk=>collect(stdoutDecoder.write(chunk)));child.stdout.on('end',()=>collect(stdoutDecoder.end()));
   child.stderr.on('data',chunk=>collect(stderrDecoder.write(chunk)));child.stderr.on('end',()=>collect(stderrDecoder.end()));
   if(input!==undefined){child.stdin.on('error',()=>{inputError=true});try{child.stdin.end(input,'utf8')}catch{inputError=true;try{child.stdin.destroy()}catch{}}}
-  const done=result=>{if(settled)return;settled=true;clearTimeout(timer);signal?.removeEventListener('abort',cancel);resolve({...result,output,truncated,timedOut,...(cancelled?{cancelled:true}:{}),...(inputError?{inputError:true}:{})})};
-  child.on('error',()=>done({code:null,failed:true}));child.on('close',code=>done({code}));
+  timer=setTimeout(()=>{timedOut=true;stop()},timeout);
+  signal?.addEventListener('abort',cancel,{once:true});
+  if(signal?.aborted)cancel();
  });
 }
 
@@ -109,7 +127,8 @@ export function createDockerRunner({enabled=true,runCommand=command,catalog=defa
   if(info.code!==0||info.timedOut||info.failed)return {available:false,status:'Runner Unavailable',message:'Docker недоступен. Проверьте запуск Docker Desktop.'};
   const image=await docker(endpoint,['image','inspect',IMAGE],{timeout:5000,maxOutput:2000,signal});
   if(signal?.aborted)return {available:false,...cancelled()};
-  if(image.code!==0||image.timedOut||image.failed)return {available:false,status:'Runner Unavailable',reason:'image_missing',canDownload:true,image:IMAGE,endpoint,message:`Образ ${IMAGE} отсутствует локально. Его можно загрузить из Docker Hub.`};
+  if(image.timedOut||image.failed||image.code===null)return {available:false,status:'Runner Unavailable',message:'Не удалось проверить локальный Go-образ. Проверьте Docker Desktop и повторите проверку.'};
+  if(image.code!==0)return {available:false,status:'Runner Unavailable',reason:'image_missing',canDownload:true,image:IMAGE,endpoint,message:`Не удалось найти образ ${IMAGE}. Если Docker работает, его можно загрузить из Docker Hub.`};
   return {available:true,status:'Ready',message:'Docker Runner включён. Проверка работает в контейнере без сети.',image:IMAGE,endpoint};
  }
  const publicStatus=({endpoint,...state})=>state;

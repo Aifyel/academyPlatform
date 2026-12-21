@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "id": "http-request-timeout",
+  "openTests": [
+    "TestRequestTimeoutCallsNext"
+  ],
+  "hiddenTests": [
+    "TestRequestTimeoutContextAndCancel",
+    "TestRequestTimeoutParentDeadline",
+    "TestRequestTimeoutCanceledParentAndZero",
+    "TestRequestTimeoutMultipleRequests",
+    "TestRequestTimeoutPanicStillCancels",
+    "TestRequestTimeoutPropagatesParentCancel"
+  ]
+}

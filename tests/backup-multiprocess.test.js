@@ -1,0 +1,25 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtempSync,rmSync,unlinkSync} from 'node:fs';
+import {DatabaseSync} from 'node:sqlite';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {spawn} from 'node:child_process';
+import {request} from 'node:http';
+import {createApp} from '../server/app.js';
+import {createBackupApiLock} from '../server/backup-api-lock.js';
+const timeout=ms=>new Promise((_,reject)=>{const t=setTimeout(()=>reject(Error('timeout')),ms);t.unref()});
+const headers=origin=>({origin,'content-type':'application/json'});
+test('file-backed API lock prevents cross-process import overlap and releases on crash',{timeout:25000},async()=>{
+ const dir=mkdtempSync(join(tmpdir(),'academy-cross-process-')),file=join(dir,'academy.db');let enter,release;const entered=new Promise(r=>enter=r),gate=new Promise(r=>release=r);const runner={run:async()=>{enter();await gate;return {status:'Accepted',output:'ok'}},close:async()=>{}};const app=createApp(file,{runner});await new Promise(r=>app.server.listen(0,'127.0.0.1',r));const a=`http://127.0.0.1:${app.server.address().port}`;
+ const script=`import {createApp} from ${JSON.stringify(new URL('../server/app.js',import.meta.url).href)};const app=createApp(process.env.TEST_DB);app.server.on('request',req=>{if(req.headers['x-test-partial'])console.log('PARTIAL')});app.server.listen(0,'127.0.0.1',()=>console.log('READY '+app.server.address().port));`;
+ const child=spawn(process.execPath,['--input-type=module','-e',script],{env:{...process.env,TEST_DB:file,ACADEMY_DISABLE_DOCKER_RUNNER:'1'},stdio:['ignore','pipe','pipe']});let output='',stderr='',ready,partial;const readyP=new Promise(r=>ready=r),partialP=new Promise(r=>partial=r),exited=new Promise(r=>child.once('exit',(code,signal)=>r({code,signal})));child.stdout.on('data',chunk=>{output+=chunk.toString();const m=output.match(/READY (\d+)/);if(m)ready(`http://127.0.0.1:${m[1]}`);if(output.includes('PARTIAL'))partial()});child.stderr.on('data',chunk=>stderr+=chunk.toString());let run,req;
+ try{const b=await Promise.race([readyP,exited.then(()=>{throw Error('child exited: '+stderr)}),timeout(10000)]);const backup=await (await fetch(a+'/api/backup')).json();run=fetch(a+'/api/exercises/sum-positive/run',{method:'POST',headers:headers(a),body:JSON.stringify({code:'package solution',mode:'full'})});await entered;assert.throws(()=>createApp(file),/locked|busy/i);
+ const blocked=await fetch(b+'/api/backup/import',{method:'POST',headers:headers(b),body:JSON.stringify(backup)});assert.equal(blocked.status,409);assert.equal((await blocked.json()).restoreNotStarted,true);release();assert.equal((await run).status,200);
+ req=request(b+'/api/backup/import',{method:'POST',headers:{...headers(b),'content-length':100,'x-test-partial':'1'}});req.on('error',()=>{});req.flushHeaders();req.write('{');await Promise.race([partialP,timeout(5000)]);const during=await fetch(a+'/api/state');assert.equal(during.status,409);const update=await fetch(a+'/api/bookmarks/slices',{method:'POST',headers:headers(a),body:'{}'});assert.equal(update.status,409);assert.equal(app.db.prepare('SELECT COUNT(*) AS n FROM bookmarks').get().n,0);
+ child.kill('SIGKILL');await Promise.race([exited,timeout(5000)]);const after=await fetch(a+'/api/bookmarks/slices',{method:'POST',headers:headers(a),body:'{}'});assert.equal(after.status,200);
+ }finally{release();req?.destroy();if(child.exitCode===null&&child.signalCode===null){child.kill('SIGKILL');await exited}await run?.catch(()=>{});await new Promise(r=>app.server.close(r));await app.closeLabs();app.db.close();rmSync(dir,{recursive:true,force:true})}
+});
+
+test('lock fails closed if its file is removed or its journal mode is changed',()=>{const dir=mkdtempSync(join(tmpdir(),'academy-cross-lock-'));try{const lock=createBackupApiLock(join(dir,'academy.db'));const file=join(dir,'.academy-backup-api-lock.sqlite');const db=new DatabaseSync(file);try{assert.equal(db.prepare('PRAGMA journal_mode=WAL').get().journal_mode,'wal')}finally{db.close()}assert.throws(()=>lock.acquire(false),/режим журнала/);unlinkSync(file);assert.throws(()=>lock.acquire(false),/ENOENT|изменён/)}finally{rmSync(dir,{recursive:true,force:true})}});
+test('missing coordination file rejects API and confirms import did not begin',async()=>{const dir=mkdtempSync(join(tmpdir(),'academy-lock-missing-'));const app=createApp(join(dir,'academy.db'));await new Promise(r=>app.server.listen(0,'127.0.0.1',r));const base=`http://127.0.0.1:${app.server.address().port}`;try{const backup=await (await fetch(base+'/api/backup')).json();unlinkSync(join(dir,'.academy-backup-api-lock.sqlite'));assert.equal((await fetch(base+'/api/health')).status,200);assert.equal((await fetch(base+'/api/state')).status,503);const res=await fetch(base+'/api/backup/import',{method:'POST',headers:headers(base),body:JSON.stringify(backup)});assert.equal(res.status,503);assert.equal((await res.json()).restoreNotStarted,true)}finally{await new Promise(r=>app.server.close(r));await app.closeLabs();app.db.close();rmSync(dir,{recursive:true,force:true})}});

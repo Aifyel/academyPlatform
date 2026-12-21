@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "id": "first-invalid-limit",
+  "openTests": ["TestFirstInvalidLimitExamples"],
+  "hiddenTests": ["TestFirstInvalidLimitEdges", "TestFirstInvalidLimitInputUnchanged"]
+}

@@ -1,3 +1,6 @@
+import {randomUUID} from 'node:crypto';
+import {validQuizAttempt,MAX_LESSON_QUIZ_ATTEMPTS,MAX_LESSON_QUIZ_BYTES} from './lesson-quiz-attempts.js';
+import {lessonExercises} from '../shared/lesson-exercises.js';
 import { MAX_BACKUP_BYTES,MAX_BACKUP_ROWS_PER_TABLE } from '../shared/backup-limits.js';
 import { validateExamSession } from './exams.js';
 import { validDiagnosticSnapshot } from './diagnostic.js';
@@ -13,6 +16,8 @@ import {validFlashcard,validFlashcardEvent,MAX_FLASHCARDS,MAX_FLASHCARD_EVENTS} 
 // Portable JSON snapshots. Imports replace all supported rows in one transaction.
 const schema = {
   progress: ['lesson','completed','quiz_passed','updated'],
+  lesson_quiz_passes: ['lesson','revision','passed_at'],
+  lesson_quiz_attempts: ['id','lesson','snapshot','bytes','created'],
   drafts: ['exercise','code','version','updated'],
   notes: ['lesson','text','updated'],
   bookmarks: ['lesson'],
@@ -43,7 +48,7 @@ export function exportBackup(db) {
     for(const [table,columns] of Object.entries(schema)) data[table]=db.prepare(`SELECT ${columns.join(',')} FROM ${table}`).all();
     db.exec('COMMIT');
   }catch(e){db.exec('ROLLBACK');throw e}
-  return {format:'go-backend-academy',version:16,exportedAt:new Date().toISOString(),data};
+  return {format:'go-backend-academy',version:18,exportedAt:new Date().toISOString(),data};
 }
 export function serializeBackup(db,catalog,maxBytes=MAX_BACKUP_BYTES){
   const backup=exportBackup(db);
@@ -54,9 +59,9 @@ export function serializeBackup(db,catalog,maxBytes=MAX_BACKUP_BYTES){
 }
 export function validateBackup(backup,catalog) {
   const fail=message=>{throw new Error(message)};
-  if(!backup || backup.format!=='go-backend-academy' || ![1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16].includes(backup.version) || !backup.data || typeof backup.data!=='object' || Array.isArray(backup.data)) fail('Неподдерживаемый формат или версия копии');
+  if(!backup || backup.format!=='go-backend-academy' || ![1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18].includes(backup.version) || !backup.data || typeof backup.data!=='object' || Array.isArray(backup.data)) fail('Неподдерживаемый формат или версия копии');
   const lessonIds=new Set(catalog.lessons.map(l=>l.id));
-  const exerciseIds=new Set(catalog.lessons.filter(l=>l.exercise).map(l=>l.exercise.id));
+  const exerciseIds=new Set(catalog.lessons.flatMap(lessonExercises).map(e=>e.id));
   exerciseIds.add('playground');
   const text=(v,max=100000)=>typeof v==='string' && v.length<=max;
   const timestamp=v=>text(v,40)&&Number.isFinite(Date.parse(v));
@@ -76,6 +81,8 @@ export function validateBackup(backup,catalog) {
   if(backup.version<14){if(data.flashcards===undefined)data.flashcards=[];if(data.flashcard_events===undefined)data.flashcard_events=[];}
   if(backup.version<15)data.project_attempt_modules=[];
   if(backup.version<16)data.go_project_modules=[];
+  if(backup.version<17)data.lesson_quiz_passes=[];
+  if(backup.version<18)data.lesson_quiz_attempts=[];
   for(const [table,columns] of Object.entries(schema)) {
     const rows=data[table];
     if(!Array.isArray(rows) || rows.length>MAX_BACKUP_ROWS_PER_TABLE) fail(`Некорректная таблица ${table}`);
@@ -85,8 +92,10 @@ export function validateBackup(backup,catalog) {
       const id=row[columns[0]];
       if((['exercise_attempts','review_events'].includes(table)?!Number.isSafeInteger(id)||id<1:typeof id!=='string')||ids.has(id)) fail(`Повторяющийся или неверный идентификатор в ${table}`);
       ids.add(id);
-      if(['progress','notes','bookmarks','reviews'].includes(table) && !lessonIds.has(id)) fail(`Неизвестная глава ${id}; импорт отменён`);
+      if(['progress','notes','bookmarks','reviews','lesson_quiz_passes'].includes(table) && !lessonIds.has(id)) fail(`Неизвестная глава ${id}; импорт отменён`);
       if(table==='drafts'&&!exerciseIds.has(id)) fail(`Неизвестное упражнение ${id}; импорт отменён`);
+      if(table==='lesson_quiz_attempts'&&(!validQuizAttempt(row)||!lessonIds.has(row.lesson)))fail('Некорректная история мини-теста');
+      if(table==='lesson_quiz_passes'&&(!Number.isSafeInteger(row.revision)||row.revision<1||!timestamp(row.passed_at)))fail('Некорректная отметка версии мини-теста');
       if(table==='progress'&&(![0,1].includes(row.completed)||![0,1].includes(row.quiz_passed)||!timestamp(row.updated)))fail('Некорректный прогресс');
       if(table==='drafts'&&(!text(row.code)||!Number.isSafeInteger(row.version)||row.version<1||!timestamp(row.updated)))fail('Некорректный черновик');
       if(table==='notes'&&(!text(row.text)||!timestamp(row.updated)))fail('Некорректная заметка');
@@ -119,6 +128,9 @@ export function validateBackup(backup,catalog) {
       if(table==='settings'&&(!['theme','dailyMinutes'].includes(id)||!text(row.value,50)||(id==='theme'&&!['dark','light'].includes(row.value))))fail('Некорректная настройка');
     }
   }
+  if(data.lesson_quiz_attempts.length>MAX_LESSON_QUIZ_ATTEMPTS||data.lesson_quiz_attempts.reduce((sum,row)=>sum+row.bytes,0)>MAX_LESSON_QUIZ_BYTES)fail('История мини-тестов превышает лимит');
+  const passedLessons=new Set(data.progress.filter(row=>row.quiz_passed===1).map(row=>row.lesson));
+  if(data.lesson_quiz_passes.some(row=>!passedLessons.has(row.lesson)))fail('Несогласованная отметка мини-теста');
   if(data.flashcards.length>MAX_FLASHCARDS||data.flashcard_events.length>MAX_FLASHCARD_EVENTS)fail('Слишком много карточек или записей истории в копии');
   if(data.design_case_drafts.length>MAX_CASE_DRAFTS||data.design_case_attempts.length>MAX_CASE_ATTEMPTS)fail('Слишком много кейсов System Design в копии');
   if(data.practice_completions.length>MAX_PRACTICE_COMPLETIONS)fail('Слишком много отметок практики в копии');
@@ -144,6 +156,8 @@ export function importBackup(db, backup, catalog, beforeImport = () => {}) {
       const insert=db.prepare(`INSERT INTO ${table} (${columns.join(',')}) VALUES (${columns.map(()=>'?').join(',')})`);
       for(const row of data[table])insert.run(...columns.map(c=>row[c]));
     }
+    const changed=db.prepare('UPDATE academy_generation SET value=? WHERE id=1').run(randomUUID());
+    if(changed.changes!==1)throw Error('Не удалось обновить поколение данных');
     db.exec('COMMIT');
   }catch(e){db.exec('ROLLBACK');throw e}
 }

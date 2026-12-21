@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "id": "audit-composition",
+  "openTests": ["TestAuditRecordExample"],
+  "hiddenTests": ["TestAuditRecordValidation", "TestAuditRecordError", "TestAuditRecordExactText", "TestAuditPromotedMethod"]
+}

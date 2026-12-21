@@ -1,1 +1,71 @@
-{"version":1,"assignments":[]}
+{
+  "version": 1,
+  "assignments": [
+    {
+      "id": "sql-open-priority",
+      "title": "Активные задачи по приоритету",
+      "description": "Таблица tasks(id integer PRIMARY KEY, title text NOT NULL, priority integer, status text NOT NULL). Верните id, title и priority задач со status = 'open' и известным priority >= 3. Отсортируйте priority по убыванию, затем id по возрастанию. Выведите именно эти имена столбцов. Данные подставляются отдельно для каждого набора.",
+      "starter": "SELECT id, title, priority\nFROM tasks;",
+      "ordered": true,
+      "checkColumns": true,
+      "cases": [
+        {
+          "setup": "CREATE TABLE tasks (id integer PRIMARY KEY, title text NOT NULL, priority integer, status text NOT NULL); INSERT INTO tasks VALUES (1,'A',3,'open'),(2,'B',5,'open'),(3,'C',5,'open'),(4,'D',NULL,'open'),(5,'E',4,'done'),(6,'F',2,'open');",
+          "expected": "SELECT id, title, priority FROM tasks WHERE status = 'open' AND priority >= 3 ORDER BY priority DESC, id ASC"
+        },
+        {
+          "setup": "CREATE TABLE tasks (id integer PRIMARY KEY, title text NOT NULL, priority integer, status text NOT NULL); INSERT INTO tasks VALUES (10,'X',3,'done'),(11,'Y',NULL,'open'),(12,'Z',2,'open');",
+          "expected": "SELECT id, title, priority FROM tasks WHERE status = 'open' AND priority >= 3 ORDER BY priority DESC, id ASC"
+        },
+        {
+          "setup": "CREATE TABLE tasks (id integer PRIMARY KEY, title text NOT NULL, priority integer, status text NOT NULL); INSERT INTO tasks VALUES (9,'Late',3,'open'),(3,'Early',3,'open'),(7,'Top',9,'open');",
+          "expected": "SELECT id, title, priority FROM tasks WHERE status = 'open' AND priority >= 3 ORDER BY priority DESC, id ASC"
+        }
+      ]
+    },
+    {
+      "id": "sql-project-open-count",
+      "title": "Проекты и открытые задачи",
+      "description": "Таблицы projects(id integer PRIMARY KEY, name text NOT NULL) и tasks(id integer PRIMARY KEY, project_id integer NOT NULL REFERENCES projects(id), status text NOT NULL). Верните для каждого проекта id, name и число задач со status = 'open' под именем open_count. Проекты без открытых задач включите с нулём. Порядок: id по возрастанию.",
+      "starter": "SELECT id, name\nFROM projects;",
+      "ordered": true,
+      "checkColumns": true,
+      "cases": [
+        {
+          "setup": "CREATE TABLE projects (id integer PRIMARY KEY, name text NOT NULL); CREATE TABLE tasks (id integer PRIMARY KEY, project_id integer NOT NULL REFERENCES projects(id), status text NOT NULL); INSERT INTO projects VALUES (1,'One'),(2,'Two'),(3,'Three'); INSERT INTO tasks VALUES (1,1,'open'),(2,1,'done'),(3,1,'open'),(4,2,'done');",
+          "expected": "SELECT p.id, p.name, COUNT(t.id) AS open_count FROM projects p LEFT JOIN tasks t ON t.project_id = p.id AND t.status = 'open' GROUP BY p.id, p.name ORDER BY p.id"
+        },
+        {
+          "setup": "CREATE TABLE projects (id integer PRIMARY KEY, name text NOT NULL); CREATE TABLE tasks (id integer PRIMARY KEY, project_id integer NOT NULL REFERENCES projects(id), status text NOT NULL); INSERT INTO projects VALUES (4,'No tasks'),(5,'No tasks');",
+          "expected": "SELECT p.id, p.name, COUNT(t.id) AS open_count FROM projects p LEFT JOIN tasks t ON t.project_id = p.id AND t.status = 'open' GROUP BY p.id, p.name ORDER BY p.id"
+        },
+        {
+          "setup": "CREATE TABLE projects (id integer PRIMARY KEY, name text NOT NULL); CREATE TABLE tasks (id integer PRIMARY KEY, project_id integer NOT NULL REFERENCES projects(id), status text NOT NULL); INSERT INTO projects VALUES (8,'Eight'),(2,'Two'); INSERT INTO tasks VALUES (10,8,'open'),(11,8,'open'),(12,8,'open'),(13,2,'open');",
+          "expected": "SELECT p.id, p.name, COUNT(t.id) AS open_count FROM projects p LEFT JOIN tasks t ON t.project_id = p.id AND t.status = 'open' GROUP BY p.id, p.name ORDER BY p.id"
+        }
+      ]
+    },
+    {
+      "id": "sql-category-paid-total",
+      "title": "Расходы по категориям",
+      "description": "Таблицы categories(id integer PRIMARY KEY, name text NOT NULL) и expenses(id integer PRIMARY KEY, category_id integer NOT NULL REFERENCES categories(id), amount integer NOT NULL, paid boolean NOT NULL). Верните для каждой категории id, name и сумму amount только оплаченных записей (paid = true) под именем paid_total. Категории без оплаченных записей включите с нулём. Порядок: id по возрастанию.",
+      "starter": "SELECT id, name\nFROM categories;",
+      "ordered": true,
+      "checkColumns": true,
+      "cases": [
+        {
+          "setup": "CREATE TABLE categories (id integer PRIMARY KEY, name text NOT NULL); CREATE TABLE expenses (id integer PRIMARY KEY, category_id integer NOT NULL REFERENCES categories(id), amount integer NOT NULL, paid boolean NOT NULL); INSERT INTO categories VALUES (1,'Food'),(2,'Travel'),(3,'Other'); INSERT INTO expenses VALUES (1,1,10,true),(2,1,10,true),(3,1,90,false),(4,2,20,false);",
+          "expected": "SELECT c.id, c.name, COALESCE(SUM(e.amount),0) AS paid_total FROM categories c LEFT JOIN expenses e ON e.category_id=c.id AND e.paid = true GROUP BY c.id, c.name ORDER BY c.id"
+        },
+        {
+          "setup": "CREATE TABLE categories (id integer PRIMARY KEY, name text NOT NULL); CREATE TABLE expenses (id integer PRIMARY KEY, category_id integer NOT NULL REFERENCES categories(id), amount integer NOT NULL, paid boolean NOT NULL); INSERT INTO categories VALUES (4,'Same'),(6,'Same');",
+          "expected": "SELECT c.id, c.name, COALESCE(SUM(e.amount),0) AS paid_total FROM categories c LEFT JOIN expenses e ON e.category_id=c.id AND e.paid = true GROUP BY c.id, c.name ORDER BY c.id"
+        },
+        {
+          "setup": "CREATE TABLE categories (id integer PRIMARY KEY, name text NOT NULL); CREATE TABLE expenses (id integer PRIMARY KEY, category_id integer NOT NULL REFERENCES categories(id), amount integer NOT NULL, paid boolean NOT NULL); INSERT INTO categories VALUES (3,'A'),(1,'B'); INSERT INTO expenses VALUES (2,1,0,true),(3,3,-5,true),(4,3,7,true);",
+          "expected": "SELECT c.id, c.name, COALESCE(SUM(e.amount),0) AS paid_total FROM categories c LEFT JOIN expenses e ON e.category_id=c.id AND e.paid = true GROUP BY c.id, c.name ORDER BY c.id"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "id": "http-validate-tag",
+  "openTests": [
+    "TestValidateTagExample"
+  ],
+  "hiddenTests": [
+    "TestValidateTagMethodsAndMedia",
+    "TestValidateTagBodyLimit",
+    "TestValidateTagInvalidJSON",
+    "TestValidateTagInvalidNames",
+    "TestValidateTagReadFailure",
+    "TestValidateTagDecoderSemantics"
+  ]
+}

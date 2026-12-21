@@ -1,3 +1,4 @@
+import {zipSync} from 'fflate';
 import {validateModuleProxy} from '../shared/go-module-proxy.js';
 import {validateGoProject,validateGoPath,validateProjectPath,MAX_PROJECT_FILE_BYTES,MAX_PROJECT_FILES,MAX_PROJECT_BYTES} from '../shared/go-projects.js';
 export const PROJECT_FILE_FORMAT='go-backend-academy-project',MAX_PROJECT_ARCHIVE_BYTES=13*1024*1024;
@@ -55,4 +56,15 @@ export async function readProjectDirectory(fileList){
  const files=[];for(const {file,path} of candidates)files.push(await readProjectTextFile(file,path));
  const error=validateGoProject(title,files);if(error)throw Error(error);
  return {title,files,skipped};
+}
+
+// ZIP is a source-code export, not an application backup or a dependency cache.
+export function createProjectSourceZip(project){
+ const error=validateGoProject(project?.title,project?.files);if(error)throw Error(error);
+ const entries=Object.create(null);for(const {path,content} of project.files)entries[path]=encoder.encode(content);
+ return zipSync(entries,{level:6,mtime:new Date(2000,0,1)});
+}
+export function downloadProjectSourceZip(project){
+ const data=createProjectSourceZip(project);const url=URL.createObjectURL(new Blob([data],{type:'application/zip'}));
+ try{const a=document.createElement('a');a.href=url;a.download='academy-go-source.zip';a.click()}finally{setTimeout(()=>URL.revokeObjectURL(url),1000)}
 }

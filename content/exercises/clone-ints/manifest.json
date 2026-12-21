@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "id": "clone-ints",
+  "openTests": ["TestCloneIntsExamples"],
+  "hiddenTests": ["TestCloneIntsNilAndEmpty", "TestCloneIntsIndependence"]
+}

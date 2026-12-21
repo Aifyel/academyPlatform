@@ -1,3 +1,9 @@
+import {validQuizAttemptId,quizAttemptView,sameQuizRequest,MAX_LESSON_QUIZ_ATTEMPTS,MAX_LESSON_QUIZ_BYTES,MAX_QUIZ_SNAPSHOT_BYTES} from './lesson-quiz-attempts.js';
+import {lessonExercises,validateLessonExerciseIndex} from '../shared/lesson-exercises.js';
+import {readLessonAsset} from './lesson-assets.js';
+import {validateLessonQuiz,publicLessonQuiz,gradeLessonQuiz,quizSnapshotFits} from '../shared/lesson-quiz.js';
+import {validLessonId} from '../shared/lesson-id.js';
+import {readProjectSourceZip,MAX_SOURCE_ZIP_BYTES} from './project-source-zip.js';
 import { DatabaseSync } from 'node:sqlite';
 import { readFileSync, existsSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -6,6 +12,7 @@ import { serializeBackup, importBackup } from './backup.js';
 import { createDockerRunner } from './runner.js';
 import { createRunnerJournal } from './runner-journal.js';
 import { createSafetyBackup } from './local-backup.js';
+import { createBackupApiLock } from './backup-api-lock.js';
 import { validDate,validatePlan } from './daily-plans.js';
 import { validDiagnosticSnapshot } from './diagnostic.js';
 import { validateExams,publicExam,gradeExam,examSessionView } from './exams.js';
@@ -22,6 +29,8 @@ import { randomUUID } from 'node:crypto';
 import { dirname,join } from 'node:path';
 import { createPostgresSnapshots } from './postgres-snapshots.js';
 import {validateGoProject,validProjectRunTarget,MAX_GO_PROJECTS} from '../shared/go-projects.js';
+import {createGoDependencyDownloader} from './go-dependency-download.js';
+import {moduleDownloadPlan} from '../shared/go-sum-plan.js';
 import {setProjectModules,getProjectModules} from './project-modules.js';
 import {validateModuleProxy,MAX_PROXY_HISTORY_BYTES} from '../shared/go-module-proxy.js';
 import {validRunnerStdin,validRunnerArgs} from '../shared/runner-input.js';
@@ -34,43 +43,82 @@ import {savePracticeAttempt} from './practice-progress.js';
 import {validFlashcardFields,validFlashcard,validFlashcardId,scheduleFlashcard,MAX_FLASHCARDS,MAX_FLASHCARD_EVENTS} from '../shared/flashcards.js';
 import {defaultDesignCases,validateDesignCases,emptyCaseContent,validCaseContent,validCaseDraft,validCaseAttempt,MAX_CASE_DRAFTS,MAX_CASE_ATTEMPTS} from './design-cases.js';
 
-const catalog = JSON.parse(readFileSync(new URL('../content/catalog.json', import.meta.url), 'utf8'));
+const defaultCatalog = JSON.parse(readFileSync(new URL('../content/catalog.json', import.meta.url), 'utf8'));
 const examBank = JSON.parse(readFileSync(new URL('../content/exams.json',import.meta.url),'utf8'));
-const examErrors=validateExams(examBank,catalog);if(examErrors.length)throw new Error('Некорректный банк экзаменов: '+examErrors.join('; '));
+const examErrors=validateExams(examBank,defaultCatalog);if(examErrors.length)throw new Error('Некорректный банк экзаменов: '+examErrors.join('; '));
 const projectAssignmentErrors=validateProjectAssignments(defaultAssignments);if(projectAssignmentErrors.length)throw new Error('Некорректные проектные задания: '+projectAssignmentErrors.join('; '));
 const json = (res, code, data) => { res.writeHead(code, {'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}); res.end(JSON.stringify(data)); };
 // Cancel only volatile runs when the HTTP client disconnects; graded attempts keep their existing semantics.
 async function untilDisconnected(res,fn){const c=new AbortController(),close=()=>{if(!res.writableEnded)c.abort()};res.once('close',close);if(res.destroyed)c.abort();try{return await fn(c.signal)}finally{res.off('close',close)}}
 export function createApp(dbPath = ':memory:', options = {}) {
+  const catalog=options.catalog||defaultCatalog;const exerciseIndexErrors=validateLessonExerciseIndex(catalog);if(exerciseIndexErrors.length)throw Error('Некорректный каталог упражнений: '+exerciseIndexErrors.join('; '));for(const l of catalog.lessons){if(!validLessonId(l.id))throw Error(`Некорректный ID главы: ${l.id}`);if(l.quiz!==undefined){const error=validateLessonQuiz(l.quiz);if(error)throw Error(`Некорректный мини-тест главы ${l.id}: ${error}`);if(!quizSnapshotFits(l.quiz))throw Error(`Снимок мини-теста главы ${l.id} превышает 256 КиБ`)}}
   const designCases=options.designCases||defaultDesignCases;const caseErrors=validateDesignCases(designCases);if(caseErrors.length)throw new Error('Некорректные кейсы System Design: '+caseErrors.join('; '));
   const sqlAssignments=options.sqlAssignments||defaultSqlAssignments;const sqlErrors=validateSqlAssignments(sqlAssignments);if(sqlErrors.length)throw new Error('Некорректные SQL-задания: '+sqlErrors.join('; '));
   const pgJournal=()=>{if(dbPath===':memory:')return undefined;try{return createRunnerJournal(join(dirname(dbPath),'postgres-lab'),{kind:'postgres'})}catch{return {acquire:()=>false,read:()=>{throw Error('Журнал недоступен')},close:()=>{}}}};
   const sqlChecker=options.sqlAssignmentChecker||createDockerSqlAssignmentChecker({...options.sqlAssignmentCheckerOptions,lab:options.sqlAssignmentCheckerOptions?.lab||createDockerPostgres({...options.dockerPostgresOptions,journal:pgJournal()})});
   const projectAssignments=options.projectAssignments||defaultAssignments;const assignmentErrors=validateProjectAssignments(projectAssignments,options.projectAssignmentRoot);if(assignmentErrors.length)throw new Error('Некорректные проектные задания: '+assignmentErrors.join('; '));
+  const goDependencies=options.goDependencies||createGoDependencyDownloader(options.goDependencyOptions);
   const postgresLab=options.postgresLab||createPostgresLab(options.postgresLabOptions);
   const dockerPostgres=options.dockerPostgres||createDockerPostgres({...options.dockerPostgresOptions,journal:pgJournal()});
   const snapshots=options.postgresSnapshots||createPostgresSnapshots(dbPath===':memory:'?null:join(dirname(dbPath),'postgres-snapshots'));
   const persistentPostgres=options.persistentPostgres||createPersistentPostgres({directory:dbPath===':memory:'?null:join(dirname(dbPath),'persistent-postgres'),...options.persistentPostgresOptions});
   const existed=dbPath!==':memory:' && existsSync(dbPath);
-  const db = new DatabaseSync(dbPath);
+  const backupApiLock=createBackupApiLock(dbPath),releaseStartupLock=backupApiLock.acquire(true);
+  let db;
   try {
+    db=new DatabaseSync(dbPath);
     const version=db.prepare('PRAGMA user_version').get().user_version;
-    if(existed && version>=0 && version<16) createSafetyBackup(db,dbPath,'migration');
+    if(existed && version>=0 && version<19) createSafetyBackup(db,dbPath,'migration');
     migrate(db);
-  } catch (error) { db.close(); throw error; }
+  } catch (error) { db?.close(); throw error; }
+  finally {releaseStartupLock()}
   let journal;if(!options.runner&&dbPath!==':memory:'){try{journal=createRunnerJournal(join(dirname(dbPath),'go-runner'))}catch{journal={acquire:()=>false,read:()=>{throw Error('Журнал недоступен')},close:()=>{}}}}
   const runner=options.runner||createDockerRunner({enabled:process.env.ACADEMY_DISABLE_DOCKER_RUNNER!=='1',catalog,projectAssignments,projectAssignmentRoot:options.projectAssignmentRoot,...options.runnerOptions,journal});
   const lesson = id => catalog.lessons.find(x => x.id === id);
+  const hasExercise=id=>catalog.lessons.some(l=>lessonExercises(l).some(e=>e.id===id));
   const now = () => (options.clock?options.clock():new Date()).toISOString();
   const expireExams=stamp=>db.prepare("UPDATE exam_sessions SET status='completed',finished_reason='timeout',updated=?,version=CASE WHEN version<9007199254740991 THEN version+1 ELSE version END WHERE status='active' AND deadline IS NOT NULL AND deadline<=?").run(stamp,stamp);
-  let shutdownQueued=false;
-  const server = createServer(async (req,res) => {
+  let shutdownQueued=false,zipImportBusy=false,backupImportBusy=false,activeApiRequests=0,draining=false;
+  const drainWaiters=new Set();
+  const beginDrain=()=>{draining=true};
+  const waitForDrain=()=>!activeApiRequests&&!backupImportBusy?Promise.resolve():new Promise(resolve=>drainWaiters.add(resolve));
+  const notifyDrain=()=>{if(!activeApiRequests&&!backupImportBusy){for(const resolve of drainWaiters)resolve();drainWaiters.clear()}};
+  const server = options.server || createServer();
+  server.on('request', async (req,res) => {
+    let tracked=false,importOwner=false,releaseBackupLock;
     try {
       // This is a local-only service. Reject rebinding attempts using non-loopback Host names.
       const host=req.headers.host||'';
       if(!/^(?:127\.0\.0\.1|localhost)(?::\d{1,5})?$/i.test(host))return json(res,403,{error:'Допускаются только локальные адреса'});
       const url = new URL(req.url, 'http://localhost'); const path = url.pathname;
-      if(req.method==='GET' && path==='/api/health')return json(res,200,{name:'go-backend-academy',status:'ok'});
+      // Import replaces the whole academy database. Do not overlap it with another
+      // API handler in this process, including handlers that outlive a disconnected client.
+      const isImport=req.method==='POST'&&path==='/api/backup/import';
+      const coordinated=path.startsWith('/api/')&&path!=='/api/health'&&path!=='/api/application/shutdown';
+      if(coordinated){
+        if(draining){req.resume();return json(res,503,{error:'Приложение завершает работу. Дождитесь остановки.',...(isImport?{restoreNotStarted:true}:{})})}
+        if(backupImportBusy||(isImport&&activeApiRequests)){req.resume();return json(res,409,{error:isImport?'Импорт не начат: дождитесь завершения других операций приложения и повторите попытку.':'Импорт резервной копии выполняется. Дождитесь его завершения.',...(isImport?{restoreNotStarted:true}:{})})}
+        try{releaseBackupLock=backupApiLock.acquire(isImport)}catch(e){req.resume();const busy=/\blocked\b|\bbusy\b/i.test(String(e.message));return json(res,busy?409:503,{error:busy?'Другая операция приложения работает с данными. Дождитесь её завершения.':'Координация резервного копирования недоступна. Операция не начата.',...(isImport?{restoreNotStarted:true}:{})})}
+        if(isImport){backupImportBusy=true;importOwner=true}else{activeApiRequests++;tracked=true}
+      }
+      if((req.method==='GET'||req.method==='HEAD')&&path.startsWith('/api/lesson-assets/')){
+        const asset=path.slice('/api/lesson-assets/'.length);
+        const allowed=catalog.lessons.some(l=>Array.isArray(l.content?.blocks)&&l.content.blocks.some(b=>b?.type==='image'&&b.asset===asset));
+        if(!allowed)return json(res,404,{error:'Иллюстрация не найдена.'});
+        try{const bytes=readLessonAsset(asset,options.lessonAssetsRoot);res.writeHead(200,{'Content-Type':'image/png','Content-Length':bytes.length,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'; sandbox"});return res.end(req.method==='HEAD'?undefined:bytes)}catch{return json(res,404,{error:'Иллюстрация недоступна.'})}
+      }
+      if(req.method==='GET' && path==='/api/health')return json(res,200,{name:'go-backend-academy',status:draining?'stopping':'ok',...(options.healthIdentity?{identity:options.healthIdentity}:{})});
+      if(req.method==='GET' && path==='/api/backup/generation')return json(res,200,{generation:db.prepare('SELECT value FROM academy_generation WHERE id=1').get()?.value});
+      const generation=req.headers['x-academy-data-generation'];
+      const mayChange=(!['GET','HEAD','OPTIONS'].includes(req.method)||path==='/api/exam-sessions'||path.startsWith('/api/exam-sessions/'))&&path.startsWith('/api/')&&path!=='/api/application/shutdown';
+      if(mayChange&&generation!==undefined&&generation!==db.prepare('SELECT value FROM academy_generation WHERE id=1').get()?.value){res.setHeader('X-Academy-Stale-Data','1');req.resume();return json(res,409,{error:'Данные были восстановлены в другой вкладке или процессе. Сохраните несохранённые изменения в файлы и обновите страницу.',staleData:true,...(isImport?{restoreNotStarted:true}:{})})}
+      if(req.method==='POST'&&path==='/api/go-projects/import-zip'){
+        if(req.headers['x-academy-development-proxy']||!req.headers.origin||!/^127\.0\.0\.1:\d+$/.test(host)||req.headers.origin!==`http://${host}`)return json(res,403,{error:'Импорт ZIP доступен только через локальный адрес приложения.'});
+        if(req.headers['content-type']!=='application/zip')return json(res,415,{error:'Ожидается ZIP архив.'});
+        if(req.headers['x-academy-confirm']!=='yes')return json(res,400,{error:'Подтвердите импорт ZIP.'});
+        if(zipImportBusy)return json(res,409,{error:'Другой импорт ZIP уже выполняется.'});zipImportBusy=true;
+        try{const bytes=await readBody(req,MAX_SOURCE_ZIP_BYTES);if(bytes===null)return json(res,413,{error:'ZIP превышает ограничение 2 МиБ.'});try{const result=await readProjectSourceZip(bytes);if(!res.destroyed)return json(res,200,result)}catch(e){if(!res.destroyed)return json(res,400,{error:String(e.message||'Некорректный ZIP архив.').slice(0,1000)})}}finally{zipImportBusy=false}return;
+      }
       if(req.method==='POST' && (path==='/api/docker-postgres/restore'||path==='/api/persistent-postgres/restore')){
         if(req.headers['x-academy-development-proxy'])return json(res,403,{error:'Лаборатория доступна только в локальной собранной версии.'});
         if(!req.headers.origin||!/^127\.0\.0\.1:\d+$/.test(host)||req.headers.origin!==`http://${host}`)return json(res,403,{error:'Лаборатория доступна только через локальный адрес приложения.'});
@@ -209,6 +257,12 @@ export function createApp(dbPath = ':memory:', options = {}) {
           return json(res,200,{...result,historySaved,progressSaved,...(historyWarning?{historyWarning}:{})});
         }finally{res.off('close',closed)}
       }
+      if(req.method==='POST'&&path==='/api/go-dependencies/prepare'){
+        if(req.headers['x-academy-development-proxy']||!req.headers.origin||!/^127\.0\.0\.1:\d+$/.test(host)||req.headers.origin!==`http://${host}`)return json(res,403,{error:'Загрузка доступна только через локальный адрес приложения.'});
+        if(body?.confirmed!==true)return json(res,400,{error:'Подтвердите сетевую загрузку.'});
+        try{moduleDownloadPlan(body?.goSum)}catch(e){return json(res,400,{error:e.message})}
+        try{const data=await untilDisconnected(res,signal=>goDependencies.prepare(body.goSum,{signal}));if(!res.destroyed)return json(res,200,data)}catch(e){if(!res.destroyed)return json(res,503,{error:String(e.message||'Не удалось подготовить зависимости.').slice(0,1000)})}return;
+      }
       if(req.method==='GET'&&path==='/api/project-attempts')return json(res,200,db.prepare('SELECT id,project_id,project_title,assignment_id,assignment_title,status,created,EXISTS(SELECT 1 FROM project_attempt_modules m WHERE m.attempt_id=project_attempts.id) AS has_module_proxy FROM project_attempts ORDER BY created DESC,rowid DESC').all());
       const projectAttempt=path.match(/^\/api\/project-attempts\/([0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/);
       if(projectAttempt){
@@ -256,7 +310,7 @@ export function createApp(dbPath = ':memory:', options = {}) {
         }
       }
       if (req.method==='GET' && path==='/api/catalog') {
-        return json(res,200,{...catalog,lessons:catalog.lessons.map(l=>({...l,question:{prompt:l.question.prompt,options:l.question.options},exercise:l.exercise && {...l.exercise,solution:undefined}}))});
+        return json(res,200,{...catalog,lessons:catalog.lessons.map(l=>({...l,question:{prompt:l.question.prompt,options:l.question.options},...(l.quiz!==undefined?{quiz:publicLessonQuiz(l.quiz)}:{}),exercise:l.exercise && {...l.exercise,solution:undefined},...(l.exercises?{exercises:l.exercises.map(e=>({...e,solution:undefined}))}:{})}))});
       }
       if(req.method==='GET' && path==='/api/exam-sessions') {
         expireExams(now());
@@ -333,7 +387,7 @@ export function createApp(dbPath = ':memory:', options = {}) {
       const completionMatch=path.match(/^\/api\/practice-completions\/(project|sql)\/([a-z0-9-]{1,80})$/);
       if(req.method==='DELETE'&&completionMatch){if(body?.confirmed!==true)return json(res,400,{error:'Подтвердите удаление отметки.'});const removed=db.prepare('DELETE FROM practice_completions WHERE id=?').run(`${completionMatch[1]}:${completionMatch[2]}`);return removed.changes?json(res,200,{ok:true}):json(res,404,{error:'Отметка не найдена.'})}
       if (req.method==='GET' && path==='/api/state') return json(res,200,{
-        progress:db.prepare('SELECT * FROM progress').all(),drafts:db.prepare('SELECT * FROM drafts').all(),notes:db.prepare('SELECT * FROM notes').all(),bookmarks:db.prepare('SELECT * FROM bookmarks').all(),reviews:db.prepare('SELECT * FROM reviews').all(),settings:db.prepare('SELECT * FROM settings').all(),practiceCompletions:db.prepare('SELECT * FROM practice_completions ORDER BY completed DESC,id').all(),solved:db.prepare("SELECT DISTINCT exercise FROM exercise_attempts WHERE mode='full' AND status='Accepted'").all()
+        progress:db.prepare('SELECT progress.*,lesson_quiz_passes.revision AS quiz_revision FROM progress LEFT JOIN lesson_quiz_passes ON lesson_quiz_passes.lesson=progress.lesson').all().map(row=>{const quiz=lesson(row.lesson)?.quiz;return {...row,quiz_passed:quiz?Number(row.quiz_revision===quiz.revision&&row.quiz_passed===1):row.quiz_passed}}),drafts:db.prepare('SELECT * FROM drafts').all(),notes:db.prepare('SELECT * FROM notes').all(),bookmarks:db.prepare('SELECT * FROM bookmarks').all(),reviews:db.prepare('SELECT * FROM reviews').all(),settings:db.prepare('SELECT * FROM settings').all(),practiceCompletions:db.prepare('SELECT * FROM practice_completions ORDER BY completed DESC,id').all(),solved:db.prepare("SELECT DISTINCT exercise FROM exercise_attempts WHERE mode='full' AND status='Accepted'").all()
       });
       if(req.method==='GET' && path==='/api/backup') {
         try {
@@ -385,8 +439,33 @@ export function createApp(dbPath = ':memory:', options = {}) {
           return result.changes?json(res,200,{ok:true}):json(res,409,{error:'Схема изменена или удалена в другом окне'});
         }
       }
+      if((m=path.match(/^\/api\/lessons\/([\w-]+)\/quiz-attempts(?:\/([0-9a-f-]+))?$/))&&['GET','DELETE'].includes(req.method)){
+        const l=lesson(m[1]);if(!l)return json(res,404,{error:'Урок не найден'});
+        if(!m[2]&&req.method==='GET'){const rows=db.prepare('SELECT * FROM lesson_quiz_attempts WHERE lesson=? ORDER BY created DESC,rowid DESC LIMIT 50').all(l.id);return json(res,200,rows.map(row=>{const v=quizAttemptView(row);return {id:v.id,created:v.created,revision:v.result.revision,correct:v.result.correct,total:v.result.total,passed:v.result.passed}}))}
+        if(!validQuizAttemptId(m[2]))return json(res,400,{error:'Некорректный идентификатор попытки.'});
+        const row=db.prepare('SELECT * FROM lesson_quiz_attempts WHERE id=? AND lesson=?').get(m[2],l.id);if(!row)return json(res,404,{error:'Попытка не найдена.'});
+        if(req.method==='GET')return json(res,200,quizAttemptView(row));
+        if(body?.confirmed!==true)return json(res,400,{error:'Подтвердите удаление попытки.'});db.prepare('DELETE FROM lesson_quiz_attempts WHERE id=? AND lesson=?').run(m[2],l.id);return json(res,200,{ok:true});
+      }
       if (req.method==='POST' && (m=path.match(/^\/api\/lessons\/([\w-]+)\/quiz$/))) {
         const l=lesson(m[1]); if (!l) return json(res,404,{error:'Урок не найден'});
+        if(body?.requestId!==undefined&&!validQuizAttemptId(body.requestId))return json(res,400,{error:'Некорректный идентификатор запроса.'});
+        const requestId=body?.requestId||randomUUID();
+        if(l.quiz!==undefined||body?.requestId!==undefined){
+          db.exec('BEGIN IMMEDIATE');try{
+            const old=db.prepare('SELECT * FROM lesson_quiz_attempts WHERE id=?').get(requestId);
+            if(old){if(old.lesson!==l.id||!sameQuizRequest(old,body)){db.exec('ROLLBACK');return json(res,409,{error:'Идентификатор запроса уже использован для другой попытки.'})}const result=quizAttemptView(old).result;db.exec('COMMIT');return json(res,200,{...result,attemptId:old.id,historySaved:true,replayed:true})}
+            if(l.quiz===undefined){db.exec('ROLLBACK');return json(res,409,{error:'Этот мини-тест больше недоступен.'})}
+            const graded=gradeLessonQuiz(l.quiz,body);if(graded.status!==200){db.exec('ROLLBACK');return json(res,graded.status,{error:graded.error})}
+            const answers=body.answers.map(({id,answer})=>({id,answer})),snapshot=JSON.stringify({quiz:l.quiz,answers}),bytes=Buffer.byteLength(snapshot,'utf8');
+            if(bytes>MAX_QUIZ_SNAPSHOT_BYTES){db.exec('ROLLBACK');return json(res,409,{error:'Снимок мини-теста превышает лимит.'})}
+            const usage=db.prepare('SELECT count(*) AS count,coalesce(sum(bytes),0) AS bytes FROM lesson_quiz_attempts').get();
+            if(usage.count>=MAX_LESSON_QUIZ_ATTEMPTS||usage.bytes+bytes>MAX_LESSON_QUIZ_BYTES){db.exec('ROLLBACK');return json(res,409,{error:'История мини-тестов заполнена. Удалите ненужные попытки перед проверкой.'})}
+            const stamp=now();db.prepare('INSERT INTO lesson_quiz_attempts(id,lesson,snapshot,bytes,created) VALUES(?,?,?,?,?)').run(requestId,l.id,snapshot,bytes,stamp);
+            if(graded.result.passed){db.prepare(`INSERT INTO progress(lesson,quiz_passed,updated) VALUES(?,1,?) ON CONFLICT(lesson) DO UPDATE SET quiz_passed=1,updated=excluded.updated`).run(l.id,stamp);db.prepare(`INSERT INTO lesson_quiz_passes(lesson,revision,passed_at) VALUES(?,?,?) ON CONFLICT(lesson) DO UPDATE SET revision=excluded.revision,passed_at=excluded.passed_at WHERE excluded.revision>=lesson_quiz_passes.revision`).run(l.id,l.quiz.revision,stamp)}
+            db.exec('COMMIT');return json(res,200,{...graded.result,attemptId:requestId,historySaved:true,replayed:false});
+          }catch(e){db.exec('ROLLBACK');throw e}
+        }
         if (!Number.isInteger(body.answer) || body.answer<0 || body.answer>=l.question.options.length) return json(res,400,{error:'Выберите вариант'});
         const correct=body.answer===l.question.answer;
         if(correct) { db.prepare(`INSERT INTO progress(lesson,quiz_passed,updated) VALUES(?,1,?) ON CONFLICT(lesson) DO UPDATE SET quiz_passed=1,updated=excluded.updated`).run(l.id,now()); }
@@ -405,7 +484,7 @@ export function createApp(dbPath = ':memory:', options = {}) {
         return json(res,200,{ok:true,due});
       }
       if((m=path.match(/^\/api\/drafts\/([\w-]+)$/))) {
-        if(!catalog.lessons.some(l=>l.exercise?.id===m[1]))return json(res,404,{error:'Задание не найдено'});
+        if(!hasExercise(m[1]))return json(res,404,{error:'Задание не найдено'});
         if(req.method==='GET')return json(res,200,db.prepare('SELECT code,version FROM drafts WHERE exercise=?').get(m[1])||{code:null,version:0});
         if(req.method==='PUT'){
           if(typeof body?.code!=='string'||Buffer.byteLength(body.code)>100000||!Number.isSafeInteger(body.version)||body.version<0||body.version>=Number.MAX_SAFE_INTEGER)return json(res,400,{error:'Некорректный черновик'});
@@ -501,7 +580,7 @@ export function createApp(dbPath = ':memory:', options = {}) {
         }catch(e){if(!res.destroyed)return json(res,e.status||503,{error:e.status?e.message:'Не удалось выполнить операцию с локальным снимком.'})}finally{res.off('close',closed)}
         return;
       }
-      if(req.method==='POST' && ['/api/persistent-postgres/status','/api/persistent-postgres/start','/api/persistent-postgres/resume','/api/persistent-postgres/session','/api/persistent-postgres/stop','/api/persistent-postgres/query','/api/persistent-postgres/reset','/api/persistent-postgres/archive','/api/persistent-postgres/delete','/api/persistent-postgres/databases','/api/persistent-postgres/select-database'].includes(path)){
+      if(req.method==='POST' && ['/api/persistent-postgres/status','/api/persistent-postgres/start','/api/persistent-postgres/resume','/api/persistent-postgres/session','/api/persistent-postgres/stop','/api/persistent-postgres/query','/api/persistent-postgres/reset','/api/persistent-postgres/archive','/api/persistent-postgres/delete','/api/persistent-postgres/databases','/api/persistent-postgres/select-database','/api/persistent-postgres/acknowledge-restore','/api/persistent-postgres/delete-restored'].includes(path)){
         if(req.headers['x-academy-development-proxy'])return json(res,403,{error:'Лаборатория доступна только в локальной собранной версии.'});
         if(!req.headers.origin||!/^127\.0\.0\.1:\d+$/.test(host)||req.headers.origin!==`http://${host}`)return json(res,403,{error:'Лаборатория доступна только через локальный адрес приложения.'});
         const controller=new AbortController();const closed=()=>{if(!res.writableEnded)controller.abort()};res.once('close',closed);if(res.destroyed)controller.abort();
@@ -516,6 +595,8 @@ export function createApp(dbPath = ':memory:', options = {}) {
           else if(path.endsWith('/delete'))result=await persistentPostgres.deleteDatabase(body?.confirmed);
           else if(path.endsWith('/databases'))result=await persistentPostgres.databases(body?.session);
           else if(path.endsWith('/select-database'))result=await persistentPostgres.selectDatabase(body?.session,body?.database);
+          else if(path.endsWith('/acknowledge-restore'))result=await persistentPostgres.acknowledgeRestore(body?.session,body?.confirmed,body?.expectedOperation);
+          else if(path.endsWith('/delete-restored'))result=await persistentPostgres.deleteRestoredDatabase(body?.session,body?.database,body?.confirmed);
           else result=await persistentPostgres.stop(body?.session);
           if(res.destroyed)return;
           if(result.archive){res.writeHead(200,{'Content-Type':'application/octet-stream','Content-Disposition':'attachment; filename=academy-postgres.dump','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});return res.end(result.archive)}
@@ -583,7 +664,7 @@ export function createApp(dbPath = ':memory:', options = {}) {
         if(typeof options.onShutdown!=='function')return json(res,503,{error:'Остановка из интерфейса недоступна в этом режиме'});
         if(shutdownQueued)return json(res,409,{error:'Остановка уже запрошена'});
         shutdownQueued=true;
-        res.once('finish',()=>setImmediate(()=>{Promise.resolve().then(()=>options.onShutdown()).catch(e=>{shutdownQueued=false;console.error('Не удалось инициировать остановку:',e)})}));
+        res.once('finish',()=>{beginDrain();setImmediate(()=>{Promise.resolve().then(()=>options.onShutdown()).catch(e=>{shutdownQueued=false;draining=false;console.error('Не удалось инициировать остановку:',e)})})});
         res.once('close',()=>{if(!res.writableFinished)shutdownQueued=false});
         return json(res,202,{accepted:true,message:'Запрос принят. Это ещё не подтверждение завершения процесса.'});
       }
@@ -605,14 +686,14 @@ export function createApp(dbPath = ':memory:', options = {}) {
         return json(res,200,await runner.status());
       }
       if(req.method==='GET' && (m=path.match(/^\/api\/exercises\/([\w-]+)\/attempts$/))) {
-        if(!catalog.lessons.some(l=>l.exercise?.id===m[1]))return json(res,404,{error:'Задание не найдено'});
+        if(!hasExercise(m[1]))return json(res,404,{error:'Задание не найдено'});
         const cursors=url.searchParams.getAll('before');
         if(cursors.length>1||(cursors.length===1&&(!/^[1-9]\d*$/.test(cursors[0])||!Number.isSafeInteger(Number(cursors[0])))))return json(res,400,{error:'Некорректный курсор истории'});
         const rows=cursors.length?db.prepare('SELECT id,exercise,mode,status,created FROM exercise_attempts WHERE exercise=? AND id<? ORDER BY id DESC LIMIT 50').all(m[1],Number(cursors[0])):db.prepare('SELECT id,exercise,mode,status,created FROM exercise_attempts WHERE exercise=? ORDER BY id DESC LIMIT 50').all(m[1]);
         return json(res,200,rows);
       }
       if((m=path.match(/^\/api\/exercises\/([\w-]+)\/attempts\/(\d+)$/)) && ['GET','DELETE'].includes(req.method)) {
-        if(!catalog.lessons.some(l=>l.exercise?.id===m[1]))return json(res,404,{error:'Задание не найдено'});
+        if(!hasExercise(m[1]))return json(res,404,{error:'Задание не найдено'});
         const id=Number(m[2]);if(!Number.isSafeInteger(id)||id<1)return json(res,400,{error:'Некорректный идентификатор попытки'});
         if(req.method==='DELETE'){const deleted=db.prepare('DELETE FROM exercise_attempts WHERE exercise=? AND id=?').run(m[1],id);return deleted.changes?json(res,200,{ok:true}):json(res,404,{error:'Попытка не найдена'})}
         const attempt=db.prepare('SELECT * FROM exercise_attempts WHERE exercise=? AND id=?').get(m[1],id);
@@ -622,7 +703,7 @@ export function createApp(dbPath = ':memory:', options = {}) {
         if(req.headers['x-academy-development-proxy'])return json(res,403,{error:'Запуск кода через dev-прокси запрещён'});
         const origin=req.headers.origin;
         if(!origin || !/^127\.0\.0\.1:\d+$/.test(req.headers.host||'') || origin!==`http://${req.headers.host}`)return json(res,403,{error:'Runner доступен только через локальный адрес приложения'});
-        if(!catalog.lessons.some(l=>l.exercise?.id===m[1]))return json(res,404,{error:'Задание не найдено'});
+        if(!hasExercise(m[1]))return json(res,404,{error:'Задание не найдено'});
         if(body?.stdin!==undefined||body?.args!==undefined||typeof body?.code!=='string'||Buffer.byteLength(body.code)>100000||!['open','full'].includes(body.mode))return json(res,400,{error:'Некорректный код или режим проверки; стандартный ввод в заданиях не используется.'});
         const result=await runner.run({exercise:m[1],code:body.code,mode:body.mode});
         let historySaved=false,historyWarning;
@@ -636,10 +717,11 @@ export function createApp(dbPath = ':memory:', options = {}) {
 
       if(path.startsWith('/api/'))return json(res,404,{error:'Маршрут не найден'});
       return serveStatic(req,res,path,options.staticDir||defaultStaticDir);
-    } catch(e) { console.error(e); if(!res.headersSent)json(res,500,{error:'Внутренняя ошибка сервера'}); else res.end(); }
+    } catch(e) { if(!req.aborted)console.error(e); if(!res.headersSent&&!res.destroyed)json(res,500,{error:'Внутренняя ошибка сервера'}); else if(!res.destroyed)res.end(); }
+    finally {try{releaseBackupLock?.()}catch(e){console.error('Не удалось освободить блокировку операций:',e)}if(tracked)activeApiRequests--;if(importOwner)backupImportBusy=false;notifyDrain()}
   });
   let closingLabs;
-  const closeLabs=()=>{if(!closingLabs)closingLabs=Promise.allSettled([Promise.resolve().then(()=>postgresLab.close()),Promise.resolve().then(()=>dockerPostgres.close()),Promise.resolve().then(()=>persistentPostgres.close()),Promise.resolve().then(()=>sqlChecker.close()),Promise.resolve().then(()=>runner.close?.())]).then(results=>{const errors=results.filter(x=>x.status==='rejected').map(x=>x.reason);if(errors.length)throw new AggregateError(errors,'Не удалось закрыть лаборатории')});return closingLabs};
+  const closeLabs=()=>{beginDrain();if(!closingLabs)closingLabs=waitForDrain().then(()=>Promise.allSettled([Promise.resolve().then(()=>postgresLab.close()),Promise.resolve().then(()=>dockerPostgres.close()),Promise.resolve().then(()=>persistentPostgres.close()),Promise.resolve().then(()=>sqlChecker.close()),Promise.resolve().then(()=>runner.close?.()),Promise.resolve().then(()=>goDependencies.close?.())])).then(results=>{const errors=results.filter(x=>x.status==='rejected').map(x=>x.reason);if(errors.length)throw new AggregateError(errors,'Не удалось закрыть лаборатории')});return closingLabs};
   server.on('close',()=>{void closeLabs().catch(e=>console.error('Ошибка закрытия лабораторий:',e))});
-  return {server,db,closeLabs};
+  return {server,db,closeLabs,beginDrain,waitForDrain};
 }

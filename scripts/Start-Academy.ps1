@@ -2,10 +2,6 @@
 $ErrorActionPreference = 'Stop'
 $Root = Split-Path -Parent $PSScriptRoot
 $Url = 'http://127.0.0.1:3001'
-function Test-Academy {
-  try { $r = Invoke-RestMethod -Uri "$Url/api/health" -TimeoutSec 1; return $r.name -eq 'go-backend-academy' } catch { return $false }
-}
-if (Test-Academy) { Start-Process $Url; exit 0 }
 $Portable = Test-Path (Join-Path $Root 'portable.json')
 $BundledNode = Join-Path $Root 'runtime\node.exe'
 if (-not $Portable -and (Test-Path (Join-Path $Root 'runtime'))) { throw 'Не найден манифест переносимой версии. Восстановите файлы приложения.' }
@@ -18,15 +14,23 @@ if ($Portable) {
   $node = $nodeCommand.Source
 }
 if (-not (Test-Path (Join-Path $Root 'dist\index.html')) -or -not (Test-Path (Join-Path $Root 'node_modules'))) { throw 'Приложение не собрано. Сначала запустите Setup-Academy.cmd.' }
+# Compare the running server with this directory, data path and runtime. This is not authentication.
+Set-Location -LiteralPath $Root
+$ExpectedIdentity = (& $node (Join-Path $Root 'server\instance-identity.js') | Out-String).Trim()
+if ($LASTEXITCODE -ne 0 -or $ExpectedIdentity -notmatch '^[a-f0-9]{64}$') { throw 'Не удалось определить версию этого приложения. Запуск отменён.' }
+function Test-Academy {
+  try { $r = Invoke-RestMethod -Uri "$Url/api/health" -TimeoutSec 1; return ($r.name -eq 'go-backend-academy' -and $r.status -eq 'ok' -and $r.identity -ceq $ExpectedIdentity) } catch { return $false }
+}
+if (Test-Academy) { Start-Process $Url; exit 0 }
 # Fail rather than open an unrelated service already listening on the port.
 $probe = New-Object System.Net.Sockets.TcpClient
-try { $probe.Connect('127.0.0.1', 3001); throw 'Порт 3001 занят другим приложением.' } catch [System.Net.Sockets.SocketException] { } finally { $probe.Dispose() }
+try { $probe.Connect('127.0.0.1', 3001); throw 'Порт 3001 занят другим приложением, другой версией академии или сервер ещё останавливается. Проверьте и остановите работающий сервер.' } catch [System.Net.Sockets.SocketException] { } finally { $probe.Dispose() }
 $Data = Join-Path $env:LOCALAPPDATA 'GoBackendAcademy'
 New-Item -ItemType Directory -Force -Path $Data | Out-Null
 $process = Start-Process -FilePath $node -ArgumentList 'server/index.js' -WorkingDirectory $Root -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $Data 'server.log') -RedirectStandardError (Join-Path $Data 'server-error.log')
 for ($i = 0; $i -lt 30; $i++) {
   Start-Sleep -Milliseconds 250
-  if (Test-Academy) { Start-Process $Url; exit 0 }
   if ($process.HasExited) { throw "Сервер завершился. Подробности: $Data\server-error.log" }
+  if (Test-Academy) { Start-Process $Url; exit 0 }
 }
-throw "Сервер не отвечает. Подробности: $Data\server-error.log"
+throw "Сервер не ответил вовремя и может ещё запускаться. Не изменяйте и не копируйте данные до проверки состояния процесса. Подробности: $Data\server-error.log"

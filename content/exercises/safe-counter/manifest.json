@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "id": "safe-counter",
+  "openTests": ["TestCounterExamples"],
+  "hiddenTests": ["TestCounterLimits", "TestCounterNilAndCopy", "TestCounterMethodSets"]
+}

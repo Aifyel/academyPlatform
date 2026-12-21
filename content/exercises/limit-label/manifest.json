@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "id": "limit-label",
+  "openTests": ["TestLimitLabelExamples"],
+  "hiddenTests": ["TestLimitLabelBoundaries", "TestLimitLabelInvalidInput"]
+}
