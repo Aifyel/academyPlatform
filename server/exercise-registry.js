@@ -1,3 +1,4 @@
+import {lessonExercises} from '../shared/lesson-exercises.js';
 import {readFileSync,realpathSync,statSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import path from 'node:path';
@@ -12,7 +13,7 @@ function readBounded(root,file,max){
 }
 // Only IDs explicitly in the catalog are considered; no request controls a path or command.
 export function loadExercise(id,catalog,root=defaultRoot){
- if(!validId(id)||!Array.isArray(catalog?.lessons)||catalog.lessons.filter(l=>l.exercise?.id===id).length!==1)throw new Error('Упражнение отсутствует в каталоге или имеет некорректный идентификатор');
+ if(!validId(id)||!Array.isArray(catalog?.lessons)||catalog.lessons.flatMap(lessonExercises).filter(e=>e?.id===id).length!==1)throw new Error('Упражнение отсутствует в каталоге или имеет некорректный идентификатор');
  const base=realpathSync(root),dir=realpathSync(path.join(base,id));
  if(!inside(base,dir)||!statSync(dir).isDirectory())throw new Error('Каталог упражнения недоступен');
  const manifest=JSON.parse(readBounded(dir,path.join(dir,'manifest.json'),20000));
@@ -25,5 +26,5 @@ export function loadExercise(id,catalog,root=defaultRoot){
  return {open,hidden,openTests:[...manifest.openTests],hiddenTests:[...manifest.hiddenTests]};
 }
 export function validateExerciseRegistry(catalog,root=defaultRoot){
- const errors=[];for(const lesson of catalog.lessons||[]){if(!lesson.exercise)continue;try{loadExercise(lesson.exercise.id,catalog,root)}catch(e){errors.push(`${lesson.exercise.id}: ${e.message}`)}}return errors;
+ const errors=[];for(const lesson of catalog.lessons||[]){for(const exercise of lessonExercises(lesson)){try{loadExercise(exercise?.id,catalog,root)}catch(e){errors.push(`${exercise?.id}: ${e.message}`)}}}return errors;
 }

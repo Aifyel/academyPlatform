@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "id": "collect-channel",
+  "openTests": ["TestCollectValuesExamples"],
+  "hiddenTests": ["TestCollectValuesSignals", "TestCollectValuesBoundaries", "TestCollectValuesSimultaneous"]
+}

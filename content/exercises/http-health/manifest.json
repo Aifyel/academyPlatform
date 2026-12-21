@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "id": "http-health",
+  "openTests": ["TestHealthHandlerGet"],
+  "hiddenTests": ["TestHealthHandlerHead", "TestHealthHandlerUnsupportedMethods", "TestHealthHandlerRoutingInput"]
+}

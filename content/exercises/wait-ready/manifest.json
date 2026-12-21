@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "id": "wait-ready",
+  "openTests": ["TestWaitReadyExamples"],
+  "hiddenTests": ["TestWaitReadySignals", "TestWaitReadyDeadlineAndCause", "TestWaitReadySimultaneous"]
+}

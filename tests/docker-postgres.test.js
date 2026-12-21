@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import {createDockerPostgres} from '../server/docker-postgres.js';
 import {createApp} from '../server/app.js';
 function fakeDocker({missing=false,runFail=false,removeFail=false,ready=true,port='127.0.0.1:25432\n'}={}){
- const calls=[];let exists=false;const ok=(output='')=>({code:0,output}),bad=(output='error')=>({code:1,output});
- const run=async(program,args,options)=>{calls.push({program,args,options});if(args[0]==='context')return ok('unix:///var/run/docker.sock\n');const sub=args.slice(2);if(sub[0]==='info')return ok('1');if(sub[0]==='image')return missing?bad():ok();if(sub[0]==='pull'){missing=false;return ok()}if(sub[0]==='run'){if(runFail)return bad();exists=true;return ok('containerid')};if(sub[0]==='exec')return ready?ok():bad();if(sub[0]==='port')return ok(port);if(sub[0]==='inspect')return exists?ok('true\n'):bad();if(sub[0]==='rm'){if(removeFail)return bad();exists=false;return ok()};if(sub[0]==='ps')return ok(exists?sub[3].replace('name=^/','').replace('$','')+'\n':'');throw Error('unexpected '+sub)};
+ const calls=[];let exists=false,name;const containerId='a'.repeat(64);const ok=(output='')=>({code:0,output}),bad=(output='error')=>({code:1,output});
+ const run=async(program,args,options)=>{calls.push({program,args,options});if(args[0]==='context')return ok('unix:///var/run/docker.sock\n');const sub=args.slice(2);if(sub[0]==='info')return ok('1');if(sub[0]==='image')return missing?bad():ok();if(sub[0]==='pull'){missing=false;return ok()}if(sub[0]==='run'){name=sub[sub.indexOf('--name')+1];if(runFail)return bad();exists=true;return ok(containerId)};if(sub[0]==='exec')return ready?ok():bad();if(sub[0]==='port')return ok(port);if(sub[0]==='inspect')return exists?ok(sub[2].includes('.State.Running')?'true\n':`${containerId} postgres-lab ${name}\n`):bad();if(sub[0]==='rm'){assert.equal(sub[2],containerId);if(removeFail)return bad();exists=false;return ok()};if(sub[0]==='ps')return ok(exists?(sub.includes('--no-trunc')?containerId:name)+'\n':'');throw Error('unexpected '+sub)};
  return {run,calls,setRemoveFail:v=>{removeFail=v},exists:()=>exists};
 }
 const withEnv=async fn=>{const host=process.env.DOCKER_HOST,context=process.env.DOCKER_CONTEXT;delete process.env.DOCKER_HOST;delete process.env.DOCKER_CONTEXT;try{await fn()}finally{if(host!==undefined)process.env.DOCKER_HOST=host;if(context!==undefined)process.env.DOCKER_CONTEXT=context}};
@@ -37,3 +37,18 @@ test('binary archive endpoints require local origin and confirmation and preserv
  const archive=await fetch(base+'/api/docker-postgres/archive',{method:'POST',headers:{'content-type':'application/json',origin:base},body:JSON.stringify({session:'s'})});assert.equal(archive.status,200);assert.deepEqual(Buffer.from(await archive.arrayBuffer()),bytes);
  const post=headers=>fetch(base+'/api/docker-postgres/restore',{method:'POST',headers:{'content-type':'application/octet-stream','x-academy-session':'session',...headers},body:bytes});assert.equal((await post({origin:'http://evil.test','x-academy-confirm':'yes'})).status,403);assert.equal((await post({origin:base})).status,400);assert.equal((await post({origin:base,'x-academy-confirm':'yes','x-academy-development-proxy':'1'})).status,403);assert.equal(restored,undefined);assert.equal((await post({origin:base,'x-academy-confirm':'yes'})).status,200);assert.equal(restored.token,'session');assert.deepEqual(restored.data,bytes);assert.equal(restored.confirmed,true);
  }finally{await new Promise(r=>app.server.close(r));await app.closeLabs();app.db.close()}});
+
+test('running temporary PostgreSQL queries block archive, restore and stop, but can be reset',()=>withEnv(async()=>{
+ const fake=fakeDocker(),pending=new Map();let transfers=0,closed=0;
+ const createSql=()=>({run:slot=>new Promise((resolve,reject)=>pending.set(slot,{resolve,reject})),reset:slot=>{pending.get(slot)?.resolve({status:499});return {status:200}},close(){closed++}});
+ const lab=createDockerPostgres({runCommand:fake.run,createSql,runTransfer:async()=>{transfers++;return {code:0,output:Buffer.from('PGDMPdata')}}});
+ try{const started=await lab.start(true),token=started.body.session;const a=lab.query(token,'A','select 1'),b=lab.query(token,'B','select 2');assert.equal(pending.size,2);
+  for(const r of [await lab.archive(token),await lab.restore(token,Buffer.from('PGDMPdata'),true),await lab.stop(token)])assert.equal(r.status,409);assert.equal(transfers,0);assert.equal(closed,0);
+  assert.equal((await lab.reset(token,'A')).status,200);assert.equal((await a).status,499);assert.equal((await lab.archive(token)).status,409);pending.get('B').reject(Error('failed query'));await assert.rejects(b,/failed query/);assert.equal((await lab.archive(token)).status,200);assert.equal(transfers,1);assert.equal((await lab.stop(token)).status,200);
+ }finally{for(const p of pending.values())p.resolve({status:499});await lab.close()}
+}));
+
+test('closing temporary PostgreSQL waits for an active query before removing the container',()=>withEnv(async()=>{
+ const fake=fakeDocker();let release;const gate=new Promise(resolve=>release=resolve);let closed=false;const lab=createDockerPostgres({runCommand:fake.run,createSql:()=>({run:()=>gate,reset:()=>({status:200}),close(){closed=true}})});
+ try{const started=await lab.start(true),query=lab.query(started.body.session,'A','select 1');let done=false;const closing=lab.close().then(()=>done=true);await new Promise(resolve=>setTimeout(resolve,80));assert.equal(done,false);assert.equal(closed,false);release({status:200});await query;await closing;assert.equal(closed,true)}finally{release({status:200});await lab.close()}
+}));

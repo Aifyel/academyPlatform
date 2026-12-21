@@ -1,9 +1,11 @@
+import {randomUUID} from 'node:crypto';
 import {derivePracticeCompletions} from '../shared/practice-completions.js';
+const UUID=/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
 // Schema migrations run atomically. Never silently downgrade a newer database.
 export function migrate(db) {
   db.exec('PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON;');
   const version = db.prepare('PRAGMA user_version').get().user_version;
-  if (version > 16) throw new Error(`База версии ${version} новее поддерживаемой версии 16`);
+  if (version > 19) throw new Error(`База версии ${version} новее поддерживаемой версии 19`);
   if (version === 0) {
     db.exec(`BEGIN IMMEDIATE;
       CREATE TABLE IF NOT EXISTS progress (lesson TEXT PRIMARY KEY, completed INTEGER NOT NULL DEFAULT 0, quiz_passed INTEGER NOT NULL DEFAULT 0, updated TEXT NOT NULL);
@@ -211,6 +213,38 @@ export function migrate(db) {
       const columns=db.prepare('PRAGMA table_info(go_project_modules)').all();
       if(kind!=='table'||!columns.some(c=>c.name==='project_id'&&c.type.toUpperCase()==='TEXT'&&c.pk===1)||!columns.some(c=>c.name==='proxy'&&c.type.toUpperCase()==='TEXT'&&c.notnull===1))throw Error('Некорректная таблица зависимостей проектов');
       db.exec('PRAGMA user_version=16; COMMIT');
+    }catch(error){db.exec('ROLLBACK');throw error}
+  }
+
+  if (version < 17) {
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      db.exec('CREATE TABLE IF NOT EXISTS lesson_quiz_passes (lesson TEXT PRIMARY KEY, revision INTEGER NOT NULL, passed_at TEXT NOT NULL)');
+      const kind=db.prepare("SELECT type FROM sqlite_master WHERE name='lesson_quiz_passes'").get()?.type;
+      const columns=db.prepare('PRAGMA table_info(lesson_quiz_passes)').all();
+      if(kind!=='table'||!columns.some(c=>c.name==='lesson'&&c.type.toUpperCase()==='TEXT'&&c.pk===1)||!columns.some(c=>c.name==='revision'&&c.type.toUpperCase()==='INTEGER'&&c.notnull===1)||!columns.some(c=>c.name==='passed_at'&&c.type.toUpperCase()==='TEXT'&&c.notnull===1))throw Error('Некорректная таблица версий мини-тестов');
+      db.exec('PRAGMA user_version=17; COMMIT');
+    }catch(error){db.exec('ROLLBACK');throw error}
+  }
+
+  if (version < 18) {
+    db.exec('BEGIN IMMEDIATE');try{
+      db.exec('CREATE TABLE IF NOT EXISTS lesson_quiz_attempts (id TEXT PRIMARY KEY, lesson TEXT NOT NULL, snapshot TEXT NOT NULL, bytes INTEGER NOT NULL, created TEXT NOT NULL)');
+      const kind=db.prepare("SELECT type FROM sqlite_master WHERE name='lesson_quiz_attempts'").get()?.type,cols=db.prepare('PRAGMA table_info(lesson_quiz_attempts)').all();
+      if(kind!=='table'||!cols.some(c=>c.name==='id'&&c.type.toUpperCase()==='TEXT'&&c.pk===1)||!['lesson','snapshot','created'].every(name=>cols.some(c=>c.name===name&&c.type.toUpperCase()==='TEXT'&&c.notnull===1))||!cols.some(c=>c.name==='bytes'&&c.type.toUpperCase()==='INTEGER'&&c.notnull===1))throw Error('Некорректная таблица истории мини-тестов');
+      db.exec('PRAGMA user_version=18; COMMIT');
+    }catch(error){db.exec('ROLLBACK');throw error}
+  }
+
+  if (version < 19) {
+    db.exec('BEGIN IMMEDIATE');try{
+      db.exec('CREATE TABLE IF NOT EXISTS academy_generation (id INTEGER PRIMARY KEY CHECK(id=1), value TEXT NOT NULL)');
+      const kind=db.prepare("SELECT type FROM sqlite_master WHERE name='academy_generation'").get()?.type,cols=db.prepare('PRAGMA table_info(academy_generation)').all();
+      if(kind!=='table'||!cols.some(c=>c.name==='id'&&c.type.toUpperCase()==='INTEGER'&&c.pk===1)||!cols.some(c=>c.name==='value'&&c.type.toUpperCase()==='TEXT'&&c.notnull===1))throw Error('Некорректная таблица поколения данных');
+      db.prepare('INSERT OR IGNORE INTO academy_generation(id,value) VALUES(1,?)').run(randomUUID());
+      const rows=db.prepare('SELECT id,value FROM academy_generation').all();
+      if(rows.length!==1||rows[0].id!==1||!UUID.test(rows[0].value))throw Error('Некорректное поколение данных');
+      db.exec('PRAGMA user_version=19; COMMIT');
     }catch(error){db.exec('ROLLBACK');throw error}
   }
 

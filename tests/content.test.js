@@ -17,3 +17,7 @@ test('exam bank validates links, unique questions and grading thresholds',()=>{
  answers[1].answer=(answers[1].answer+1)%exam.questions[1].options.length;assert.equal(gradeExam(exam,{revision:exam.revision,answers}).result.passed,false);
  const bad=structuredClone(bank);bad.exams[0].questions[1].id=bad.exams[0].questions[0].id;bad.exams[0].questions[0].lesson='missing';bad.exams[0].questions[2].answer=99;assert.ok(validateExams(bad,catalog).length>=3);
 });
+
+test('lesson identifiers are bounded consistently with history and internal links',()=>{
+ for(const [id,valid] of [['x'.repeat(80),true],['x'.repeat(81),false]]){const c=structuredClone(catalog),old=c.lessons[0].id;c.lessons[0].id=id;for(const m of c.modules)m.lessons=m.lessons.map(x=>x===old?id:x);assert.equal(validateCatalog(c).some(e=>e.includes('ID главы')), !valid)}
+});

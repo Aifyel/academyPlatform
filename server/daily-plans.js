@@ -1,3 +1,4 @@
+import {lessonHasPractice} from '../shared/lesson-exercises.js';
 const validKinds=new Set(['review','practice','lesson','quiz']);
 export function validDate(date){
  if(typeof date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(date))return false;
@@ -11,7 +12,7 @@ export function validatePlan(date,minutes,items,catalog){
  for(const item of items){
   if(!item||typeof item!=='object'||!validKinds.has(item.kind)||typeof item.lesson!=='string'||item.id!==`${item.kind}-${item.lesson}`||seen.has(item.id)||!Number.isInteger(item.minutes)||item.minutes<1||item.minutes>240||typeof item.done!=='boolean')return 'Некорректный пункт плана';
   const lesson=catalog.lessons.find(l=>l.id===item.lesson);
-  if(!lesson||(item.kind==='practice'&&!lesson.exercise))return 'Урок или практика в плане не найдены';
+  if(!lesson||(item.kind==='practice'&&!lessonHasPractice(lesson)))return 'Урок или практика в плане не найдены';
   seen.add(item.id);sum+=item.minutes;
  }
  if(sum>minutes)return 'Суммарное время пунктов превышает время плана';

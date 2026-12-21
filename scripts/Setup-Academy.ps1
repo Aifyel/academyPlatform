@@ -10,14 +10,14 @@ if (-not (Get-Command node.exe -ErrorAction SilentlyContinue) -or -not (Get-Comm
 }
 & node.exe -e "const [a,b]=process.versions.node.split('.').map(Number);if(a<22||(a===22&&b<13))process.exit(1)"
 if ($LASTEXITCODE -ne 0) { throw 'Нужен Node.js версии 22.13 или новее.' }
-Write-Host 'Установка зависимостей из package-lock.json...'
-& npm.cmd ci
+Write-Host 'Установка зависимостей из package-lock.json без lifecycle-скриптов...'
+& npm.cmd ci --ignore-scripts --no-audit --no-fund
 if ($LASTEXITCODE -ne 0) { throw 'npm ci завершился ошибкой.' }
 Write-Host 'Сборка интерфейса...'
 & npm.cmd run build
 if ($LASTEXITCODE -ne 0) { throw 'Сборка интерфейса не выполнена.' }
 Write-Host 'Проверка локального запуска во временном каталоге (без Docker)...'
-& node.exe scripts/check-installation.js
+& node.exe scripts/check-installation.js --full
 if ($LASTEXITCODE -ne 0) { throw 'Локальная проверка не прошла. Данные пользователя не изменены.' }
 
 if (-not (Get-Command docker.exe -ErrorAction SilentlyContinue)) {

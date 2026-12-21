@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "id": "adult-check",
+  "openTests": ["TestIsAdultExamples"],
+  "hiddenTests": ["TestIsAdultBoundaries", "TestIsAdultInvalid"]
+}

@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "id": "wrap-store-error",
+  "openTests": ["TestLoadNameExamples"],
+  "hiddenTests": ["TestLoadNameValidation", "TestLoadNameWrappedError", "TestLoadNameExactResult"]
+}

@@ -5,10 +5,22 @@ import {createHash} from 'node:crypto';
 import {createReadStream} from 'node:fs';
 import {basename,dirname,join,relative,resolve,isAbsolute} from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
-import {homedir} from 'node:os';
+import {defaultDataDirectory} from '../server/instance-identity.js';
 
 const SOURCE=fileURLToPath(new URL('../',import.meta.url));
 const contained=(parent,child)=>{const rel=relative(parent,child);return rel===''||(!isAbsolute(rel)&&rel!=='..'&&!rel.startsWith('..'+(process.platform==='win32'?'\\':'/')))};
+// Resolve existing ancestors too: a not-yet-created data directory may sit below a junction.
+function canonicalFuturePath(path){
+ let current=resolve(path),suffix=[];
+ for(;;){
+  try{lstatSync(current);return join(realpathSync(current),...suffix)}catch(e){
+   if(e.code!=='ENOENT')throw e;
+   // A dangling link is not a missing directory that is safe to ignore.
+   try{if(lstatSync(current).isSymbolicLink())throw Error(`Недоступная ссылка в пути данных: ${current}`)}catch(inner){if(inner.code!=='ENOENT')throw inner}
+   const parent=dirname(current);if(parent===current)throw Error('Не удалось определить путь данных.');suffix.unshift(basename(current));current=parent;
+  }
+ }
+}
 function checkNoLinks(path){const s=lstatSync(path);if(s.isSymbolicLink())throw Error(`Символьная ссылка в исходных файлах: ${path}`);if(s.isDirectory())for(const name of readdirSync(path))checkNoLinks(join(path,name));else if(!s.isFile())throw Error(`Неподдерживаемый исходный файл: ${path}`)}
 async function sha256(path){const hash=createHash('sha256');for await(const chunk of createReadStream(path))hash.update(chunk);return hash.digest('hex')}
 export async function fetchNodeLicense(version){
@@ -32,17 +44,17 @@ export async function assemblePortable({output,source=SOURCE,runtime=process.exe
  if(typeof output!=='string'||!output.trim())throw Error('Укажите новый выходной каталог.');
  const root=realpathSync(source),out=resolve(output),parent=realpathSync(dirname(out)),actual=join(parent,basename(out));
  if(contained(root,actual))throw Error('Выходной каталог должен находиться вне исходного репозитория.');
- const userData=dataRoot||join(process.env.LOCALAPPDATA||join(homedir(),'.local','share'),'GoBackendAcademy');
- if(contained(resolve(userData),actual))throw Error('Выходной каталог не должен находиться в папке данных пользователя.');
+ const userData=dataRoot||defaultDataDirectory();
+ if(contained(canonicalFuturePath(userData),actual))throw Error('Выходной каталог не должен находиться в папке данных пользователя.');
  if(existsSync(actual))throw Error('Выходной каталог уже существует; перезапись запрещена.');
  const node=realpathSync(runtime);if(!statSync(node).isFile())throw Error('Исполняемый файл Node.js недоступен.');
  if(!Buffer.isBuffer(license)||license.length<1000||license.length>400000)throw Error('Нужна лицензия Node.js для используемой версии.');
- const fixed=['server','shared','content','dist','package.json','package-lock.json','README.md','RUNNER.md','INSTALL.md','PORTABLE.md','Start-Academy.cmd'];
- for(const item of fixed)checkNoLinks(join(root,item));checkNoLinks(join(root,'src','designMath.js'));for(const item of ['Start-Academy.ps1','check-installation.js','Check-Portable.cmd'])checkNoLinks(join(root,'scripts',item));
+ const fixed=['server','shared','content','dist','package.json','package-lock.json','README.md','APPLICATION_AUDIT.md','RUNNER.md','INSTALL.md','PORTABLE.md','UPDATE.md','Start-Academy.cmd'];
+ for(const item of fixed)checkNoLinks(join(root,item));checkNoLinks(join(root,'src','designMath.js'));for(const item of ['Start-Academy.ps1','check-installation.js','verify-server-process.js','Check-Portable.cmd'])checkNoLinks(join(root,'scripts',item));
  mkdirSync(actual);const marker=join(actual,'BUILD_INCOMPLETE.txt');writeFileSync(marker,'Сборка не завершена. Не запускайте файлы этого каталога.\n');const stage=join(actual,'.working');mkdirSync(stage);
  for(const item of fixed)cpSync(join(root,item),join(stage,item),{recursive:true,errorOnExist:true,force:false});
  mkdirSync(join(stage,'src'));copyFileSync(join(root,'src','designMath.js'),join(stage,'src','designMath.js'));
- mkdirSync(join(stage,'scripts'));for(const item of ['Start-Academy.ps1','check-installation.js'])copyFileSync(join(root,'scripts',item),join(stage,'scripts',item));copyFileSync(join(root,'scripts','Check-Portable.cmd'),join(stage,'Check-Portable.cmd'));
+ mkdirSync(join(stage,'scripts'));for(const item of ['Start-Academy.ps1','check-installation.js','verify-server-process.js'])copyFileSync(join(root,'scripts',item),join(stage,'scripts',item));copyFileSync(join(root,'scripts','Check-Portable.cmd'),join(stage,'Check-Portable.cmd'));
  mkdirSync(join(stage,'runtime'));const bundled=join(stage,'runtime','node.exe');copyFileSync(node,bundled);mkdirSync(join(stage,'licenses','nodejs'),{recursive:true});writeFileSync(join(stage,'licenses','nodejs','LICENSE'),license);
  writeFileSync(join(stage,'portable.json'),JSON.stringify({format:'go-backend-academy-portable',version:1,nodeVersion:version,nodeSha256:await sha256(bundled),runnerImage:'golang:1.26'},null,2)+'\n');
  await install(stage);if(!existsSync(join(stage,'node_modules')))throw Error('Production-зависимости отсутствуют.');await verify(stage,bundled);
