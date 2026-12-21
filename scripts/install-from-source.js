@@ -11,15 +11,29 @@
 // GoBackendAcademy subfolder of the source folder). The user's data folder
 // is never touched: assembling refuses output inside the source data folder,
 // and the destination guard below refuses the data folder as well.
+import {spawnSync} from 'node:child_process';
 import {cpSync,existsSync,mkdtempSync,mkdirSync,readdirSync,realpathSync,renameSync,rmSync,statSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {dirname,join,relative,resolve,isAbsolute} from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
-import {assemblePortable,buildSource,fetchNodeLicense,installSourceDependencies} from './assemble-portable.js';
+// NOTE: assemble-portable.js is imported lazily, after source dependencies are
+// installed. A fresh source folder has no node_modules yet, and the assembly
+// module pulls in server/portable-archive.js -> fflate at import time, so a
+// static import here fails with ERR_MODULE_NOT_FOUND before anything can run.
 
 const SOURCE_ROOT=fileURLToPath(new URL('../',import.meta.url));
 const USAGE='Использование: node scripts/install-from-source.js [--source <папка-исходников>] [--destination <каталог-установки>] [--skip-verify]';
 const contained=(parent,child)=>{const rel=relative(parent,child);return rel===''||(!isAbsolute(rel)&&rel!=='..'&&!rel.startsWith('..'+(process.platform==='win32'?'\\':'/')))};
+function runNpmCi(source){
+ const windows=process.platform==='win32';const cmd=windows?(process.env.ComSpec||'cmd.exe'):'npm';const args=windows?['/d','/s','/c','npm.cmd','ci','--ignore-scripts','--no-audit','--no-fund']:['ci','--ignore-scripts','--no-audit','--no-fund'];
+ const result=spawnSync(cmd,args,{cwd:source,stdio:'inherit',windowsHide:true,timeout:900000});
+ if(result.error||result.status!==0)throw Error('Установка зависимостей исходников не завершена: npm ci. Проверьте Node.js/npm и соединение, затем повторите установку.');
+}
+export function ensureSourceDependencies(source,install=runNpmCi){
+ const ready=existsSync(join(source,'node_modules','fflate','package.json'))&&existsSync(join(source,'node_modules','vite','package.json'));
+ if(!ready)install(source);
+}
+async function loadAssembly(){return import('./assemble-portable.js')}
 function moveDirectory(from,to){
  if(existsSync(to)){
   if(!statSync(to).isDirectory()||readdirSync(to).length>0)throw Error(`Каталог установки уже существует и не пуст: ${to}`);
@@ -31,7 +45,7 @@ function moveDirectory(from,to){
   cpSync(from,to,{recursive:true,errorOnExist:true});rmSync(from,{recursive:true,force:true});
  }
 }
-export async function installFromSource({source=SOURCE_ROOT,destination,runtime=process.execPath,version=process.versions.node,license,build,assemble=assemblePortable,fetchLicense=fetchNodeLicense,skipVerify=false,verify,install}={}){
+export async function installFromSource({source=SOURCE_ROOT,destination,runtime=process.execPath,version=process.versions.node,license,build,assemble,fetchLicense,installDependencies,skipVerify=false,verify,install}={}){
  const sourcePath=realpathSync(resolve(source));
  const target=resolve(destination||join(sourcePath,'GoBackendAcademy'));
  for(const marker of [['package.json'],['server','index.js'],['src','main.jsx'],['scripts','assemble-portable.js'],['scripts','Install-Academy.ps1']]){
@@ -41,17 +55,21 @@ export async function installFromSource({source=SOURCE_ROOT,destination,runtime=
  if(contained(join(sourcePath,'data'),target))throw Error('Каталог установки не должен находиться в папке данных исходников (data).');
  if(contained(target,sourcePath))throw Error('Папка исходников не должна находиться внутри каталога установки.');
  if(existsSync(target)&&(!statSync(target).isDirectory()||readdirSync(target).length>0))throw Error(`Каталог установки уже существует и не пуст: ${target}. Выберите другой каталог или удалите старый вручную после остановки приложения.`);
- const nodeLicense=license||await fetchLicense(version);
+ const needsAssemblyModule=!build||!assemble||(!license&&!fetchLicense);
+ if(needsAssemblyModule){
+  if(installDependencies)installDependencies(sourcePath);else ensureSourceDependencies(sourcePath);
+ }
+ const nodeLicense=license||await (fetchLicense||(async v=>{const m=await loadAssembly();return m.fetchNodeLicense(v)}))(version);
  if(build)await build(sourcePath);else{
-  if(!existsSync(join(sourcePath,'node_modules','vite','package.json')))installSourceDependencies(sourcePath);
-  buildSource(sourcePath);
+  const m=await loadAssembly();m.buildSource(sourcePath);
  }
  const tempRoot=mkdtempSync(join(tmpdir(),'academy-source-install-'));
  try{
   const options={output:join(tempRoot,'build'),source:sourcePath,runtime,version,license:nodeLicense};
   if(skipVerify)options.verify=async()=>{};else if(verify)options.verify=verify;
   if(install)options.install=install;
-  const programDir=await assemble(options);
+  const assembleFn=assemble||(async opts=>{const m=await loadAssembly();return m.assemblePortable(opts)});
+  const programDir=await assembleFn(options);
   moveDirectory(programDir,target);
   return target;
  }finally{rmSync(tempRoot,{recursive:true,force:true})}

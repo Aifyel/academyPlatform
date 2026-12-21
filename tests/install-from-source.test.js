@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {mkdirSync,mkdtempSync,realpathSync,rmSync,unlinkSync,writeFileSync,existsSync,readFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {installFromSource,parseInstallArgs} from '../scripts/install-from-source.js';
+import {ensureSourceDependencies,installFromSource,parseInstallArgs} from '../scripts/install-from-source.js';
 
 function fixture(){
  const temp=realpathSync(mkdtempSync(join(tmpdir(),'academy-source-install-test-')));
@@ -60,6 +60,24 @@ test('refuses an incomplete source folder',async()=>{
  try{
   unlinkSync(join(f.source,'src','main.jsx'));
   await assert.rejects(installFromSource({source:f.source,license:Buffer.alloc(1200,65),build:()=>{},assemble:fakeAssemble}),/не найден обязательный файл исходников/);
+ }finally{f.cleanup()}
+});
+
+test('loads the portable assembly lazily so a fresh source folder can start without node_modules',()=>{
+ const script=readFileSync(new URL('../scripts/install-from-source.js',import.meta.url),'utf8');
+ assert.doesNotMatch(script,/^import .*assemble-portable\.js.*$/m);
+ assert.match(script,/import\('\.\/assemble-portable\.js'\)/);
+});
+
+test('installs source dependencies only when fflate or vite are missing',()=>{
+ const f=fixture();
+ try{
+  let calls=0;
+  const fakeInstall=src=>{calls++;for(const pkg of ['fflate','vite']){mkdirSync(join(src,'node_modules',pkg),{recursive:true});writeFileSync(join(src,'node_modules',pkg,'package.json'),'{}')}};
+  ensureSourceDependencies(f.source,fakeInstall);
+  assert.equal(calls,1);
+  ensureSourceDependencies(f.source,()=>{throw Error('must not reinstall')});
+  assert.equal(calls,1);
  }finally{f.cleanup()}
 });
 
