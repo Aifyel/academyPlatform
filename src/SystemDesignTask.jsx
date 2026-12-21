@@ -1,5 +1,5 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react';
-import {CheckCircle2,Calculator,Link2,Save,Trash2,X} from 'lucide-react';
+import {CheckCircle2,Calculator,Link2,Save,Trash2,X,ListChecks,Lightbulb} from 'lucide-react';
 import {systemDesignTaskForLesson,evaluateSystemDesignTask,normalizeTaskEdges} from '../shared/system-design-tasks.js';
 import {calculate,defaultInputs} from './designMath.js';
 import './design.css';
@@ -16,16 +16,17 @@ function loadDraft(lessonId,task){
    edges:Array.isArray(value.edges)?value.edges.filter(e=>e&&typeof e.from==='string'&&typeof e.to==='string'):[[]][0]||[],
    rationale:typeof value.rationale==='string'?value.rationale:'',
    checks:value.checks&&typeof value.checks==='object'?value.checks:{},
+   decisions:value.decisions&&typeof value.decisions==='object'?value.decisions:{},
    model:{...defaultInputs,...(task.calculation?.model||{}),...(value.model||{})},
    result:value.result&&typeof value.result==='object'?value.result:null,
    designId:value.designId||null,designVersion:value.designVersion||null,savedSignature:value.savedSignature||null
   };
  }catch{return null}
 }
-function signature(draft){return JSON.stringify({components:draft.components,edges:draft.edges,rationale:draft.rationale,checks:draft.checks,model:draft.model})}
+function signature(draft){return JSON.stringify({components:draft.components,edges:draft.edges,rationale:draft.rationale,checks:draft.checks,decisions:draft.decisions,model:draft.model})}
 export default function SystemDesignTask({lesson,onDirtyChange,onOpenDesignLab,onOpenDesignCase}){
  const task=useMemo(()=>systemDesignTaskForLesson(lesson.id),[lesson.id]);
- const [draft,setDraft]=useState(()=>task?loadDraft(lesson.id,task)||{components:{},edges:[],rationale:'',checks:{},model:{...defaultInputs,...(task.calculation?.model||{})},result:null,designId:null,designVersion:null,savedSignature:null}:null);
+ const [draft,setDraft]=useState(()=>task?loadDraft(lesson.id,task)||{components:{},edges:[],rationale:'',checks:{},decisions:{},model:{...defaultInputs,...(task.calculation?.model||{})},result:null,designId:null,designVersion:null,savedSignature:null}:null);
  const [from,setFrom]=useState(''),[to,setTo]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false),[storageWarning,setStorageWarning]=useState('');
  const alive=useRef(true);
  useEffect(()=>{alive.current=true;return()=>{alive.current=false}},[]);
@@ -38,6 +39,8 @@ export default function SystemDesignTask({lesson,onDirtyChange,onOpenDesignLab,o
  if(!task)return <div className="empty"><h3>Задание на построение системы готовится</h3><p>Для этой главы интерактивная схема пока не опубликована.</p></div>;
  const included=task.components.filter(c=>draft.components[c.key]);
  const includedKeys=new Set(included.map(c=>c.key));
+ const byKey=new Map(task.components.map(c=>[c.key,c]));
+ const labelOf=key=>byKey.get(key)?.label||key;
  const result=calculate({...defaultInputs,...draft.model});
  const saved=!!draft.designId&&draft.savedSignature===signature(draft);
  const change=patch=>setDraft(current=>({...current,...patch,result:null}));
@@ -55,7 +58,7 @@ export default function SystemDesignTask({lesson,onDirtyChange,onOpenDesignLab,o
  };
  const reset=()=>{
   if(!confirm('Сбросить схему, обоснование и расчёт этого задания? Сохранённая в лаборатории копия не удалится.'))return;
-  setDraft({components:{},edges:[],rationale:'',checks:{},model:{...defaultInputs,...(task.calculation?.model||{})},result:null,designId:null,designVersion:null,savedSignature:null});setFrom('');setTo('');setError('');
+  setDraft({components:{},edges:[],rationale:'',checks:{},decisions:{},model:{...defaultInputs,...(task.calculation?.model||{})},result:null,designId:null,designVersion:null,savedSignature:null});setFrom('');setTo('');setError('');
  };
  const saveDiagram=async()=>{
   if(busy)return;
@@ -74,17 +77,49 @@ export default function SystemDesignTask({lesson,onDirtyChange,onOpenDesignLab,o
   }catch(e){if(alive.current)setError(e.message)}
   finally{if(alive.current)setBusy(false)}
  };
+ // Friendly live progress: everything the final check needs is visible while
+ // building, so the learner never has to guess hidden requirements.
+ const presentEdges=new Set(draft.edges.map(e=>e.from+'→'+e.to));
+ const remaining=[];
+ for(const key of task.required)if(!draft.components[key])remaining.push('Добавьте компонент: '+labelOf(key));
+ for(const key of task.forbidden)if(draft.components[key])remaining.push('Уберите компонент: '+labelOf(key)+' — он усложняет эту топологию');
+ for(const [a,b] of task.edges)if(!presentEdges.has(a+'→'+b))remaining.push(`Соедините: ${labelOf(a)} → ${labelOf(b)}`);
+ for(const [a,b] of task.forbiddenEdges)if(presentEdges.has(a+'→'+b))remaining.push(`Уберите вредную связь: ${labelOf(a)} → ${labelOf(b)}`);
+ for(const item of task.decisions||[]){
+  const chosen=(draft.decisions||{})[item.id];
+  if(!chosen)remaining.push('Ответьте на решение: '+item.question);
+ }
+ if(task.calculation){
+  if(!result)remaining.push('Исправьте ввод расчёта нагрузки');
+  else for(const expected of task.calculation.expected){
+   const value=result[expected.metric];
+   if(!(value>=expected.min&&value<=expected.max))remaining.push(`Исправьте расчёт: ${expected.label} сейчас ${value}, ориентир ${expected.min}–${expected.max}`);
+  }
+ }
+ const rationaleLength=draft.rationale.trim().length;
+ if(rationaleLength<(task.minRationale||60))remaining.push(`Допишите обоснование: сейчас ${rationaleLength} из ${task.minRationale||60} символов`);
+ for(const criterion of task.checks)if(!draft.checks[criterion.id])remaining.push('Отметьте критерий: '+criterion.label);
  return <section className="panel sd-task" aria-labelledby={'sd-task-title-'+lesson.id}>
   <div className="sd-task-head">
    <div>
     <div className="lesson-label">ПОСТРОЙТЕ СИСТЕМУ · ПРАКТИКА В ГЛАВЕ</div>
     <h2 id={'sd-task-title-'+lesson.id}>{task.title}</h2>
+    <p className="sd-goal"><strong>Цель задания:</strong> {task.goal}</p>
     <p>{task.scenario}</p>
    </div>
    {draft.result?.passed&&<CheckCircle2 size={30} aria-label="Схема прошла проверку задания"/>}
   </div>
   {storageWarning&&<p className="plan-error" role="alert">{storageWarning}</p>}
   {error&&<p className="plan-error" role="alert">{error}</p>}
+
+  <div className="sd-steps">
+   <h3>Как выполнять задание</h3>
+   <ol>{task.steps.map((step,index)=><li key={index}>{step}</li>)}</ol>
+   <details className="sd-hint">
+    <summary><Lightbulb size={15}/> Подсказка к главе</summary>
+    <p>{task.hint}</p>
+   </details>
+  </div>
 
   <h3>1. Добавьте компоненты</h3>
   <div className="sd-palette" role="group" aria-label="Компоненты системы">
@@ -106,23 +141,49 @@ export default function SystemDesignTask({lesson,onDirtyChange,onOpenDesignLab,o
    </>}
   </div>
 
+  <div className="sd-progress" aria-label="Прогресс задания">
+   <h3><ListChecks size={16}/> Ваш прогресс</h3>
+   {remaining.length===0?<p className="sd-progress-done"><CheckCircle2 size={16}/> Всё собрано: топология, решения, расчёт и обоснование на месте — можно нажимать «Проверить схему».</p>
+   :<ul>{remaining.map((item,index)=><li key={index}>{item}</li>)}</ul>}
+  </div>
+
+  {(task.decisions||[]).length>0&&<div className="sd-decisions">
+   <h3>3. Примите ключевые решения главы</h3>
+   {task.decisions.map(item=>{
+    const chosenId=(draft.decisions||{})[item.id];
+    const chosen=(item.options||[]).find(option=>option.id===chosenId);
+    return <fieldset key={item.id} className="sd-decision">
+     <legend>{item.question}</legend>
+     {item.options.map(option=>{
+      const inputId=`sd-decision-${lesson.id}-${item.id}-${option.id}`;
+      return <label key={option.id} htmlFor={inputId} className={'sd-decision-option'+(chosenId===option.id?' selected':'')}>
+       <input id={inputId} type="radio" name={`sd-decision-${lesson.id}-${item.id}`} value={option.id} checked={chosenId===option.id} onChange={()=>change({decisions:{...draft.decisions,[item.id]:option.id}})}/>
+       {option.label}
+      </label>;
+     })}
+     {chosen&&!chosen.correct&&<p className="sd-decision-feedback" role="status">{chosen.feedback||'Этот выбор не подходит для условий главы.'}</p>}
+     {chosen&&chosen.correct&&<p className="sd-decision-ok" role="status"><CheckCircle2 size={14}/> Верное решение для этой главы.</p>}
+    </fieldset>;
+   })}
+  </div>}
+
   {task.calculation&&<div className="sd-calculation">
-   <h3><Calculator size={17}/> 3. Проверьте расчёт</h3>
+   <h3><Calculator size={17}/> 4. Проверьте расчёт</h3>
    <p className="muted">{task.calculation.hint}</p>
    <div className="calc-fields">
     {task.calculation.fields.map(field=>field==='unit'
      ?<label key={field}>Единицы хранения<select aria-label="Единицы хранения" value={draft.model.unit||'MiB'} onChange={e=>change({model:{...draft.model,unit:e.target.value}})}>{['MB','MiB','GB','GiB'].map(u=><option key={u}>{u}</option>)}</select></label>
      :<label key={field}>{calcLabels[field]||field}<input aria-label={calcLabels[field]||field} type="number" min="0" max={['readPercent','hitPercent'].includes(field)?100:undefined} value={draft.model[field]??defaultInputs[field]} onChange={e=>change({model:{...draft.model,[field]:e.target.value===''?'':Number(e.target.value)}})}/></label>)}
    </div>
-   {result?<div className="calc-results">{task.calculation.expected.map(item=><div key={item.metric}><span>{item.label}</span><strong>{new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2}).format(result[item.metric])}</strong></div>)}</div>:<p className="calc-error">Проверьте ввод: значения неотрицательны, проценты от 0 до 100.</p>}
+   {result?<div className="calc-results">{task.calculation.expected.map(item=><div key={item.metric}><span>{item.label}</span><strong>{new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2}).format(result[item.metric])}</strong><small>ориентир {item.min}–{item.max}</small></div>)}</div>:<p className="calc-error">Проверьте ввод: значения неотрицательны, проценты от 0 до 100.</p>}
   </div>}
 
   <h3>Обоснование</h3>
   <label className="sd-rationale">{task.rationalePrompt}<textarea aria-label="Обоснование схемы" maxLength={4000} value={draft.rationale} onChange={e=>change({rationale:e.target.value})} placeholder="Запишите границы, компромиссы, допущения и поведение при отказах…"/></label>
-  <p className="muted">Минимум {task.minRationale} символов: сейчас {draft.rationale.trim().length}.</p>
+  <p className="muted">Минимум {task.minRationale} символов: сейчас {rationaleLength}.</p>
 
   <h3>Самопроверка по критериям главы</h3>
-  <div className="sd-criteria">{task.checks.map(check=> <label key={check.id}><input type="checkbox" checked={!!draft.checks[check.id]} onChange={e=>change({checks:{...draft.checks,[check.id]:e.target.checked}})} />{check.label}</label>)}</div>
+  <div className="sd-criteria">{task.checks.map(criterion=> <label key={criterion.id}><input type="checkbox" checked={!!draft.checks[criterion.id]} onChange={e=>change({checks:{...draft.checks,[criterion.id]:e.target.checked}})} />{criterion.label}</label>)}</div>
 
   <div className="daily-actions">
    <button type="button" className="primary-btn" onClick={check}>Проверить схему</button>
@@ -133,7 +194,7 @@ export default function SystemDesignTask({lesson,onDirtyChange,onOpenDesignLab,o
   {draft.designId&&<p className="muted">{saved?'Текущая версия схемы сохранена.':'Была сохранена схема; после правок нажмите «Сохранить схему», чтобы обновить копию.'}</p>}
   {draft.result&&<div className={'feedback '+(draft.result.passed?'success':'wrong')} role="status">
    <strong>{draft.result.passed?'Задание собрано верно.':'Схема почти готова — исправьте замечания.'}</strong>
-   {draft.result.passed?<p>Топология и расчёт соответствуют заданию главы. Обоснование остаётся вашей самопроверкой и не является оценкой профессионального уровня.</p>:<ul>{draft.result.issues.map(issue=><li key={issue.id}><strong>{issue.label}:</strong> {issue.detail}</li>)}</ul>}
+   {draft.result.passed?<p>Топология, решения и расчёт соответствуют заданию главы. Обоснование остаётся вашей самопроверкой и не является оценкой профессионального уровня.</p>:<ul>{draft.result.issues.map(issue=><li key={issue.id}><strong>{issue.label}:</strong> {issue.detail}</li>)}</ul>}
   </div>}
  </section>;
 }
