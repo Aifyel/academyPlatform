@@ -3,6 +3,7 @@ import {readLessonAsset} from '../server/lesson-assets.js';
 import {validateLessonQuiz,quizSnapshotFits} from '../shared/lesson-quiz.js';
 import {validLessonId} from '../shared/lesson-id.js';
 import {validateLessonContent} from '../shared/lesson-content.js';
+import {validateSystemDesignTasks} from '../shared/system-design-tasks.js';
 import {readFileSync} from 'node:fs';
 import {validateExerciseRegistry} from '../server/exercise-registry.js';
 import {validateDesignCases,defaultDesignCases} from '../server/design-cases.js';
@@ -25,6 +26,7 @@ export function validateCatalog(c,{assetRoot}={}) {
     for(const id of m.lessons){if(!lessons.has(id))errors.push(`${m.id}: глава ${id} отсутствует`);references.set(id,(references.get(id)||0)+1);const l=c.lessons.find(x=>x.id===id);if(l && l.module!==m.id)errors.push(`${id}: неверный модуль`)}
   }
   errors.push(...validateLessonExerciseIndex(c));
+  errors.push(...validateSystemDesignTasks(c.lessons));
   for(const l of c.lessons){
     for(const key of ['title','number','summary',...(l.content===undefined?['theory','example','backend','mistake']:[])])if(typeof l[key]!=='string'||!l[key].trim())errors.push(`${l.id}: пустое поле ${key}`);
     if(l.content!==undefined){const blockErrors=validateLessonContent(l.content,lessons);for(const error of blockErrors)errors.push(`${l.id}: ${error}`);if(!blockErrors.length)for(const block of l.content.blocks)if(block.type==='image')try{readLessonAsset(block.asset,assetRoot)}catch{errors.push(`${l.id}: иллюстрация ${block.asset} отсутствует или некорректна`)}}

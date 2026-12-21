@@ -1,13 +1,13 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {readDiagnosticDraft,writeDiagnosticDraft,removeDiagnosticDraft} from './diagnosticDrafts.js';
 
-export default function Diagnostic({catalog,onOpen,onDirtyChange}){
+export default function Diagnostic({catalog,onOpen,onDirtyChange,initialModuleId,embedded=false}){
  const questionList=id=>catalog.modules.find(m=>m.id===id).lessons.map(id=>catalog.lessons.find(l=>l.id===id));
- const first=catalog.modules[0].id;
+ const first=initialModuleId&&catalog.modules.some(m=>m.id===initialModuleId)?initialModuleId:catalog.modules[0].id;
  const [moduleId,setModuleId]=useState(first),[draft,setDraft]=useState(()=>readDiagnosticDraft(first,questionList(first))),[result,setResult]=useState(null),[error,setError]=useState(''),[busy,setBusy]=useState(false),[history,setHistory]=useState([]),[historyError,setHistoryError]=useState('');
  const locked=useRef(false),live=useRef(true),historySequence=useRef(0);
  useEffect(()=>{live.current=true;return()=>{live.current=false;historySequence.current++}},[]);
- const loadHistory=async()=>{const sequence=++historySequence.current;try{const response=await fetch('/api/diagnostic/attempts');if(!response.ok)throw new Error('Не удалось загрузить историю');const rows=await response.json();if(live.current&&sequence===historySequence.current){setHistory(rows);setHistoryError('')}}catch(e){if(live.current&&sequence===historySequence.current)setHistoryError(e.message)}};
+ const loadHistory=async()=>{const sequence=++historySequence.current;try{const response=await fetch('/api/diagnostic/attempts');if(!response.ok)throw new Error('Не удалось загрузить историю');const rows=await response.json();if(live.current&&sequence===historySequence.current){setHistory(Array.isArray(rows)?rows:[]);setHistoryError('')}}catch(e){if(live.current&&sequence===historySequence.current)setHistoryError(e.message)}};
  useEffect(()=>{loadHistory()},[]);
  const questions=questionList(moduleId),answers=draft.answers;
  const dirty=(Object.keys(answers).length>0||draft.status==='incompatible')&&(!result||draft.status==='unavailable');
@@ -32,8 +32,8 @@ export default function Diagnostic({catalog,onOpen,onDirtyChange}){
  const abandon=()=>{if(!draft.pending||!confirm('Отказаться от повтора? Предыдущий результат мог сохраниться; новая отправка создаст отдельную попытку.'))return;const saved=draft.canWrite&&writeDiagnosticDraft(moduleId,questions,answers);setDraft({...draft,pending:undefined,status:saved?'ready':'unavailable'});setError(saved?'':'Не удалось сохранить изменение черновика: после перезагрузки может восстановиться прежняя отправка.')};
  const exportDraft=()=>{const url=URL.createObjectURL(new Blob([draft.raw],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='academy-diagnostic-draft-'+moduleId+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
  return <section className="diagnostic">
-  <div className="diagnostic-intro"><p>Короткая самопроверка по одному модулю. Используются те же вопросы, что в мини-тестах уроков: это не экзамен и не оценка профессионального уровня.</p><p>Черновики отдельных модулей сохраняются в хранилище этой вкладки и восстанавливаются после перезагрузки. После закрытия вкладки они могут исчезнуть и не входят в резервную копию. Результаты проверок сохраняются локально и не изменяют прогресс.</p></div>
-  <label className="diagnostic-module">Модуль <select value={moduleId} disabled={busy} onChange={changeModule}>{catalog.modules.map(m=><option key={m.id} value={m.id}>{m.title}</option>)}</select></label>
+  <div className="diagnostic-intro"><p>{embedded?'Финальная самопроверка этого модуля — прямо после последней главы.':'Короткая самопроверка по одному модулю.'} Используются те же вопросы, что в мини-тестах уроков: это не оценка профессионального уровня.</p><p>Черновики отдельных модулей сохраняются в хранилище этой вкладки и восстанавливаются после перезагрузки. После закрытия вкладки они могут исчезнуть и не входят в резервную копию. Результаты проверок сохраняются локально и не изменяют прогресс.</p></div>
+  {!embedded&&<label className="diagnostic-module">Модуль <select value={moduleId} disabled={busy} onChange={changeModule}>{catalog.modules.map(m=><option key={m.id} value={m.id}>{m.title}</option>)}</select></label>}
   {error&&<p className="plan-error" role="alert">{error}</p>}
   {draft.status==='unavailable'&&!result&&<p className="plan-error" role="alert">Хранилище вкладки недоступно. Ответы остаются только на этом экране и могут быть потеряны.</p>}
   {result?<div aria-live="polite"><p>{result.moduleTitle} · {new Date(result.created).toLocaleString()}</p><h2>Правильных ответов: {result.correct} из {result.total}</h2><p>Результат отражает только эти вопросы. Разберите ошибки и изучите соответствующие главы.</p>{result.results.map(r=><article className="diagnostic-question" key={r.lesson}><h3>{r.title}: {r.correct?'верно':'неверно'}</h3><p>{r.explanation}</p>{catalog.lessons.some(l=>l.id===r.lesson)&&<button className="outline-btn" onClick={()=>onOpen(r.lesson)}>Открыть главу</button>}</article>)}<button className="primary-btn" onClick={()=>{setResult(null);setError('')}}>Вернуться к вопросам</button></div>:

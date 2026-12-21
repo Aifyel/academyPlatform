@@ -26,3 +26,42 @@ fieldset{min-width:0}
 code{overflow-wrap:anywhere}
 textarea{max-width:100%}
 .editor-panel{min-width:0}
+.sidebar>*{flex-shrink:0}
+.module-chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 18px}
+.module-group{scroll-margin-top:84px}
+@media(max-height:900px){.brand{padding-bottom:16px}.nav-item{padding:8px 12px;margin:1px 0}.sidebar-section{padding-top:16px}.sidebar-tip{display:none}}
+
+/* Integrated lesson route: theory -> immediate practice -> quiz -> notes/module check */
+.lesson-route{position:sticky;top:64px;z-index:4;display:flex;gap:8px;flex-wrap:wrap;margin:22px 0 6px;padding:10px;background:var(--card);border:1px solid var(--line);border-radius:9px}
+.lesson-route button{border:1px solid var(--line);background:var(--input);color:var(--muted);border-radius:999px;padding:8px 12px;font-size:12px;font-weight:700;cursor:pointer}
+.lesson-route button.active{color:#75dce9;border-color:#2b6b78;background:#193143}
+.lesson-step{scroll-margin-top:128px;margin-top:30px;min-width:0}
+.lesson-step-head{display:flex;gap:14px;align-items:flex-start;margin-bottom:12px}
+.lesson-step-head>span{flex-shrink:0;border-radius:999px;background:#193143;color:#75dce9;padding:5px 9px;font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase}
+.lesson-step-head h2{font-size:19px;margin:0 0 5px}
+.lesson-step-head p{margin:0;color:var(--muted);font-size:13px;line-height:1.55}
+.module-check-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 16px;border-top:1px solid var(--line);background:rgba(103,220,233,.04);font-size:12px;color:var(--muted)}
+.chapter-practice{flex-shrink:0;color:#75dce9;border:1px solid #24505c;background:#142b3c;border-radius:999px;padding:2px 7px;font-size:10px;font-weight:700}
+.module-exam{margin-top:26px;border-top:1px solid var(--line);padding-top:18px}
+.sd-task{min-width:0}
+.sd-task-head{display:flex;justify-content:space-between;gap:16px;align-items:flex-start}
+.sd-task-head h2{overflow-wrap:anywhere}
+.sd-task h3{font-size:14px;margin:24px 0 10px}
+.sd-palette{display:flex;flex-wrap:wrap;gap:8px}
+.sd-component{border:1px solid var(--line);background:var(--input);color:var(--text);border-radius:999px;padding:8px 12px;font-size:12px;font-weight:700;cursor:pointer}
+.sd-component.selected{background:#193143;border-color:#2b8a99;color:#75dce9}
+.sd-connect{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:10px;align-items:end}
+.sd-connect label,.sd-rationale{display:flex;flex-direction:column;gap:6px;color:var(--muted);font-size:12px}
+.sd-connect select,.sd-task textarea,.sd-calculation input,.sd-calculation select{background:var(--input);border:1px solid var(--line);border-radius:6px;color:var(--text);padding:9px;max-width:100%}
+.sd-scheme{margin-top:14px;border:1px dashed var(--line);border-radius:8px;padding:14px;background:var(--input)}
+.sd-nodes{display:flex;flex-wrap:wrap;gap:8px}
+.sd-node{background:#1a3442;border:1px solid #385d6d;color:#d7e9ed;border-radius:7px;padding:8px 10px;font-size:12px;font-weight:700;overflow-wrap:anywhere}
+.sd-edges{margin:12px 0 0;padding:0;list-style:none}
+.sd-edges li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 0;border-top:1px solid var(--line);font-size:12px;overflow-wrap:anywhere}
+.sd-edges button{flex-shrink:0;border:0;background:none;color:#e8a8a8;cursor:pointer}
+.sd-rationale textarea{min-height:110px;resize:vertical}
+.sd-criteria{display:grid;gap:9px}
+.sd-criteria label{display:flex;gap:9px;align-items:flex-start;font-size:13px;color:var(--text);overflow-wrap:anywhere}
+.sd-criteria input{flex-shrink:0;margin-top:3px}
+.sd-calculation .calc-results strong{overflow-wrap:anywhere}
+@media(max-width:760px){.lesson-route{top:56px}.sd-connect{grid-template-columns:1fr}.lesson-step-head{gap:9px}}
