@@ -84,7 +84,22 @@ try {
   if (-not (Test-Path -LiteralPath $programSource -PathType Leaf) -and -not (Test-Path -LiteralPath $archive -PathType Leaf)) {
     $looksLikeSource = (Test-Path -LiteralPath (Join-Path $Source 'package.json') -PathType Leaf) -and (Test-Path -LiteralPath (Join-Path $Source 'server\index.js') -PathType Leaf) -and (Test-Path -LiteralPath (Join-Path $Source 'src\main.jsx') -PathType Leaf)
     if ($looksLikeSource) {
-      throw 'Похоже, это папка исходного кода (есть package.json, server и src), а не распакованная поставка: рядом с установщиком нет ни portable.json, ни GoBackendAcademy-Setup.zip. Положите собранный GoBackendAcademy-Setup.zip рядом с Install-Academy.cmd и повторите запуск, либо запустите программу из исходников без установщика: npm ci --ignore-scripts --no-audit --no-fund, затем npm run build, затем Start-Academy.cmd. Исходный ZIP репозитория (Code, Download ZIP) установщиком не является.'
+      # Файлы для установки уже лежат в этой папке исходников: собираем переносимую
+      # программу прямо из них установленным Node.js, отдельный архив не нужен.
+      $nodeCommand = Get-Command node.exe -ErrorAction SilentlyContinue
+      if (-not $nodeCommand) { throw 'Для установки из папки исходников нужен Node.js 22.13 или новее (с npm): без него собрать встроенный runtime не из чего. Установите Node.js с официального сайта либо положите рядом с Install-Academy.cmd собранный GoBackendAcademy-Setup.zip и повторите запуск.' }
+      $installFromSource = Join-Path $Source 'scripts\install-from-source.js'
+      if (-not (Test-Path -LiteralPath $installFromSource -PathType Leaf)) { throw 'В папке исходников нет scripts\install-from-source.js. Повторите установку из полной папки исходного кода или положите рядом с Install-Academy.cmd собранный GoBackendAcademy-Setup.zip.' }
+      Write-Host 'Источник: папка исходного кода. Собираю переносимую программу из файлов в этой папке (нужен интернет для лицензии Node.js и зависимостей)...'
+      $sourceArgs = @($installFromSource, '--source', $Source, '--destination', $Destination)
+      if ($SkipCheck) { $sourceArgs += '--skip-verify' }
+      & $nodeCommand.Source @sourceArgs
+      if ($LASTEXITCODE -ne 0) { throw 'Сборка программы из исходников не завершена (подробности выше). Установка отменена, целевой каталог не создан.' }
+      Write-Host "Программа установлена рядом с установщиком: $Destination"
+      if (Confirm-Shortcut) { New-AcademyShortcut $Destination }
+      if ($Launch) { Start-Process (Join-Path $Destination 'Start-Academy.cmd') }
+      else { Write-Host 'Запуск: Start-Academy.cmd в установленной папке (http://127.0.0.1:3001).' }
+      return
     }
     throw 'Рядом с установщиком не найдены ни программа (portable.json), ни архив GoBackendAcademy-Setup.zip. Распакуйте скачанный установщик полностью или укажите -Source.'
   }
