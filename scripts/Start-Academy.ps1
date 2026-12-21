@@ -1,4 +1,4 @@
-# The backend listens exclusively on 127.0.0.1; never expose it or its Docker connection externally.
+﻿# The backend listens exclusively on 127.0.0.1; never expose it or its Docker connection externally.
 $ErrorActionPreference = 'Stop'
 $Root = Split-Path -Parent $PSScriptRoot
 $Url = 'http://127.0.0.1:3001'

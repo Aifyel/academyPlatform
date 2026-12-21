@@ -1,4 +1,4 @@
-# Installs the portable Academy program next to this installer: the downloaded
+﻿# Installs the portable Academy program next to this installer: the downloaded
 # GoBackendAcademy-Setup.zip holds the program files and the launch tool at its
 # root; after unpacking, running Install-Academy.cmd (or Start-Academy.cmd)
 # here creates a GoBackendAcademy subfolder with the verified program inside.

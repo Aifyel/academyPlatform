@@ -30,6 +30,16 @@ test('installer unpacks the setup archive or copies program files into a subfold
  assert.match(installer,/уже установлена в этом каталоге/);
 });
 
+test('PowerShell scripts are saved as UTF-8 with BOM for Windows PowerShell 5.1',()=>{
+ // Без BOM Windows PowerShell 5.1 читает .ps1 как ANSI: кириллица в строках превращается
+ // в mojibake и ломает разбор кавычек (реальная ошибка на Windows при установке).
+ for(const path of ['scripts/Install-Academy.ps1','scripts/Start-Academy.ps1']){
+  const bytes=readFileSync(new URL('../'+path,import.meta.url));
+  assert.deepEqual([...bytes.subarray(0,3)],[0xEF,0xBB,0xBF],path);
+  assert.match(bytes.toString('utf8'),/\S/);
+ }
+});
+
 test('single launch entry point installs first when no program is present',()=>{
  assert.match(launcher,/Install-Academy\.ps1/);
  assert.match(launcher,/-Launch/);
