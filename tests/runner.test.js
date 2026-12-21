@@ -21,7 +21,7 @@ test('runner isolates configuration, stages open and hidden tests and cleans up'
    assert.match(await readFile(workdir+'/solution.go','utf8'),/SumPositive/);
    assert.match(await readFile(workdir+'/go.mod','utf8'),/\bgo 1\.26\b/);
    assert.match(await readFile(workdir+'/hidden_test.go','utf8'),/TestSumPositiveEdges/);
-   assert.ok(args.includes('--network=none'));assert.ok(args.includes('--read-only'));assert.ok(args.includes('--cap-drop=ALL'));assert.ok(args.includes('--pids-limit=96'));assert.ok(args.includes('--memory=768m'));assert.ok(args.includes('--pull=never'));assert.ok(args.includes('GOPROXY=off'));assert.ok(!args.includes('--privileged'));
+   assert.ok(args.includes('--network=none'));assert.ok(args.includes('--read-only'));assert.ok(args.includes('--cap-drop=ALL'));assert.ok(args.includes('--pids-limit=96'));assert.ok(args.includes('--memory=768m'));assert.ok(args.includes('--pull=never'));assert.ok(args.includes('GOPROXY=off'));assert.ok(!args.includes('--privileged'));assert.ok(args.includes('/tmp:rw,nosuid,nodev,exec,size=512m'));
    return {code:0,output:pass};
   }
   return {code:0,output:''};
