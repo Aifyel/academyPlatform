@@ -40,6 +40,12 @@ export function installProduction(stage){runNpm(['ci','--omit=dev','--ignore-scr
 export function verifyStage(stage,runtime){
  const result=spawnSync(runtime,['scripts/check-installation.js','--full'],{cwd:stage,stdio:'inherit',windowsHide:true,timeout:60000});if(result.error||result.status!==0)throw Error('Проверка собранного каталога не пройдена.');
 }
+export function buildSource(source){
+ runNpm(['run','validate:content'],source);runNpm(['run','build'],source);
+}
+export function installSourceDependencies(source){
+ runNpm(['ci','--ignore-scripts','--no-audit','--no-fund'],source);
+}
 // Injectable operations allow failure and file-boundary tests without creating a release.
 export async function assemblePortable({output,source=SOURCE,runtime=process.execPath,version=process.versions.node,license,install=installProduction,verify=verifyStage,dataRoot}={}){
  if(typeof output!=='string'||!output.trim())throw Error('Укажите новый выходной каталог.');
@@ -67,7 +73,7 @@ async function main(){
  const args=process.argv.slice(2);const wantsArchive=args.includes('--archive');
  if(args.length!==2&&!(wantsArchive&&args.length===3&&args[2]==='--archive')||args[0]!=='--out'||!args[1]||args[1].startsWith('--'))throw Error('Использование: node scripts/assemble-portable.js --out <новый-каталог-вне-проекта> [--archive]');
  if(existsSync(resolve(args[1])))throw Error('Выходной каталог уже существует; перезапись запрещена.');
- runNpm(['run','validate:content'],SOURCE);runNpm(['run','build'],SOURCE);
+ buildSource(SOURCE);
  const license=await fetchNodeLicense(process.versions.node);const dir=await assemblePortable({output:args[1],license});
  console.log(`Каталог сборки: ${dir}`);
  if(wantsArchive){
