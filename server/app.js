@@ -21,6 +21,7 @@ import { runSQL } from './sql.js';
 import { createPostgresLab } from './postgres-lab.js';
 import { createDockerPostgres } from './docker-postgres.js';
 import { createPersistentPostgres } from './persistent-postgres.js';
+import {defaultFirstSetupPath,readFirstSetup,writeFirstSetup,resetFirstSetup} from './first-setup.js';
 import { MAX_POSTGRES_ARCHIVE_BYTES } from './docker-postgres-transfer.js';
 import { serveStatic, defaultStaticDir } from './static.js';
 import { readBody } from './http-body.js';
@@ -63,6 +64,7 @@ export function createApp(dbPath = ':memory:', options = {}) {
   const snapshots=options.postgresSnapshots||createPostgresSnapshots(dbPath===':memory:'?null:join(dirname(dbPath),'postgres-snapshots'));
   const persistentPostgres=options.persistentPostgres||createPersistentPostgres({directory:dbPath===':memory:'?null:join(dirname(dbPath),'persistent-postgres'),...options.persistentPostgresOptions});
   const existed=dbPath!==':memory:' && existsSync(dbPath);
+  const firstSetupPath=options.firstSetupPath??defaultFirstSetupPath(dbPath);
   const backupApiLock=createBackupApiLock(dbPath),releaseStartupLock=backupApiLock.acquire(true);
   let db;
   try {
@@ -109,6 +111,7 @@ export function createApp(dbPath = ':memory:', options = {}) {
       }
       if(req.method==='GET' && path==='/api/health')return json(res,200,{name:'go-backend-academy',status:draining?'stopping':'ok',...(options.healthIdentity?{identity:options.healthIdentity}:{})});
       if(req.method==='GET' && path==='/api/backup/generation')return json(res,200,{generation:db.prepare('SELECT value FROM academy_generation WHERE id=1').get()?.value});
+      if(req.method==='GET' && path==='/api/first-setup'){const state=readFirstSetup(firstSetupPath);if(!state.completed&&!state.invalid&&!state.reset&&!state.disabled&&existed)return json(res,200,{completed:true,setup:null,legacy:true});return json(res,200,state)}
       const generation=req.headers['x-academy-data-generation'];
       const mayChange=(!['GET','HEAD','OPTIONS'].includes(req.method)||path==='/api/exam-sessions'||path.startsWith('/api/exam-sessions/'))&&path.startsWith('/api/')&&path!=='/api/application/shutdown';
       if(mayChange&&generation!==undefined&&generation!==db.prepare('SELECT value FROM academy_generation WHERE id=1').get()?.value){res.setHeader('X-Academy-Stale-Data','1');req.resume();return json(res,409,{error:'Данные были восстановлены в другой вкладке или процессе. Сохраните несохранённые изменения в файлы и обновите страницу.',staleData:true,...(isImport?{restoreNotStarted:true}:{})})}
@@ -564,6 +567,17 @@ export function createApp(dbPath = ':memory:', options = {}) {
       if(req.method==='PUT' && (m=path.match(/^\/api\/settings\/([\w-]+)$/))) {
         if(!['theme','dailyMinutes'].includes(m[1]) || typeof body.value!=='string' || body.value.length>50 || (m[1]==='theme'&&!['dark','light'].includes(body.value)) || (m[1]==='dailyMinutes'&&(!/^\d+$/.test(body.value)||Number(body.value)<5||Number(body.value)>240))) return json(res,400,{error:'Некорректная настройка'});
         db.prepare('INSERT INTO settings VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value').run(m[1],body.value);return json(res,200,{ok:true});
+      }
+      if(req.method==='POST' && path==='/api/first-setup/complete'){
+        if(!firstSetupPath)return json(res,400,{error:'Файл первой настройки недоступен в этом режиме'});
+        const setup=writeFirstSetup(firstSetupPath,body,now());
+        if(!setup)return json(res,400,{error:'Некорректные результаты первой настройки'});
+        return json(res,200,{completed:true,setup});
+      }
+      if(req.method==='POST' && path==='/api/first-setup/reset'){
+        if(body?.confirmed!==true)return json(res,400,{error:'Подтвердите повторную первую настройку'});
+        if(!firstSetupPath||!resetFirstSetup(firstSetupPath,now()))return json(res,400,{error:'Файл первой настройки недоступен в этом режиме'});
+        return json(res,200,{completed:false,setup:null});
       }
       if(req.method==='POST' && ['/api/postgres-snapshots/list','/api/postgres-snapshots/save','/api/postgres-snapshots/read','/api/postgres-snapshots/restore','/api/postgres-snapshots/delete'].includes(path)) {
         if(req.headers['x-academy-development-proxy'])return json(res,403,{error:'Снимки доступны только в локальной собранной версии.'});
