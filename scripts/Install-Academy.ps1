@@ -13,10 +13,13 @@ param(
   [switch]$Launch,
   [switch]$NoShortcut,
   [switch]$SkipCheck,
+  [switch]$SkipDocker,
   [switch]$Yes
 )
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.IO.Compression.FileSystem
+$DockerHelper = Join-Path $PSScriptRoot 'docker-prepare.ps1'
+if (Test-Path -LiteralPath $DockerHelper -PathType Leaf) { . $DockerHelper }
 
 $DeliveryRoot = Split-Path -Parent $PSScriptRoot
 if (-not $Source) { $Source = $DeliveryRoot }
@@ -48,6 +51,22 @@ function Confirm-Shortcut {
   $answer = Read-Host 'Создать ярлык «Go Backend Academy» на рабочем столе? [y/N]'
   return ($answer -match '^[yYдД]$')
 }
+function Prepare-AcademyDocker {
+  if ($SkipDocker) { Write-Host 'Подготовка Docker пропущена (-SkipDocker).'; return }
+  if (-not (Get-Command Test-AcademyDocker -ErrorAction SilentlyContinue)) { Write-Host 'Подготовка Docker пропущена: не найден scripts\docker-prepare.ps1.'; return }
+  try {
+    $docker = Test-AcademyDocker
+    if (-not $docker.Available) {
+      Write-Host "Docker сейчас недоступен: $($docker.Reason) Установка продолжается; для чтения материалов Docker не нужен, а Go/PostgreSQL заработают после запуска Docker Desktop."
+      return
+    }
+    Write-Host "Docker доступен: $($docker.Endpoint)"
+    Ensure-AcademyDockerImages -DockerPath $docker.DockerPath -Endpoint $docker.Endpoint -AssumeYes:($Yes.IsPresent) | Out-Null
+    Test-AcademyDockerContainers -DockerPath $docker.DockerPath -Endpoint $docker.Endpoint | Out-Null
+  } catch {
+    Write-Host "Подготовка Docker не завершена: $($_.Exception.Message) Установка продолжается."
+  }
+}
 
 if (Test-SameOrInside $DataDirectory $Destination) {
   throw 'Каталог установки находится в старой папке данных академии. Выберите другой каталог (-Destination): данные и программа хранятся отдельно.'
@@ -61,6 +80,7 @@ if (Test-SameOrInside $FutureData $Destination) {
 $sourceIsProgram = Test-Path -LiteralPath (Join-Path $Source 'portable.json') -PathType Leaf
 if ($isDefaultDestination -and $sourceIsProgram -and (Test-SameOrInside $Source $Destination)) {
   Write-Host "Программа уже установлена в этом каталоге: $Source"
+  Prepare-AcademyDocker
   if (Confirm-Shortcut) { New-AcademyShortcut $Source }
   if ($Launch) { Start-Process (Join-Path $Source 'Start-Academy.cmd') }
   else { Write-Host 'Запуск: Start-Academy.cmd в этом каталоге (http://127.0.0.1:3001).' }
@@ -96,6 +116,7 @@ try {
       & $nodeCommand.Source @sourceArgs
       if ($LASTEXITCODE -ne 0) { throw 'Сборка программы из исходников не завершена (подробности выше). Установка отменена, целевой каталог не создан.' }
       Write-Host "Программа установлена рядом с установщиком: $Destination"
+      Prepare-AcademyDocker
       if (Confirm-Shortcut) { New-AcademyShortcut $Destination }
       if ($Launch) { Start-Process (Join-Path $Destination 'Start-Academy.cmd') }
       else { Write-Host 'Запуск: Start-Academy.cmd в установленной папке (http://127.0.0.1:3001).' }
@@ -147,6 +168,7 @@ try {
   $staging = $null
   Write-Host "Программа установлена рядом с установщиком: $Destination"
   Write-Host 'Папку установщика с исходными файлами после проверки можно удалить; данные академии хранятся отдельно и не пострадают.'
+  Prepare-AcademyDocker
 
   if (Confirm-Shortcut) { New-AcademyShortcut $Destination }
 
