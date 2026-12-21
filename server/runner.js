@@ -80,7 +80,7 @@ export function createDockerRunner({enabled=true,runCommand=command,catalog=defa
  const localEndpoint=value=>typeof value==='string'&&(/^(?:unix:\/\/\/)[^\s?#]+$/i.test(value)||/^npipe:\/\/\/\/\.\/pipe\/[a-z0-9_.-]+$/i.test(value));
  const pinnedEnv=()=>{const env={...process.env};const blocked=new Set(['DOCKER_HOST','DOCKER_CONTEXT','DOCKER_TLS','DOCKER_TLS_VERIFY','DOCKER_CERT_PATH']);for(const key of Object.keys(env))if(blocked.has(key.toUpperCase()))delete env[key];return env};
  const docker=(endpoint,args,options={})=>runCommand('docker',['--host',endpoint,...args],{...options,env:pinnedEnv()});
- const pendingStatus=()=>({available:false,status:'Runner Unavailable',cleanupPending:true,message:'Не подтверждена очистка предыдущего запуска. Проверьте Docker Desktop и нажмите «Повторить очистку». До этого новые запуски заблокированы.'});
+ const pendingStatus=()=>({available:false,status:'Runner Unavailable',cleanupPending:true,message:'Не подтверждена очистка предыдущего запуска. Проверьте Docker Desktop и нажмите «Повторить очистку». Старый контейнер без меток может потребовать ручного удаления; переименованный до сохранения ID контейнер может остаться незамеченным. Новые запуски заблокированы.'});
  const journalError=()=>({available:false,status:'Runner Unavailable',cleanupPending:true,message:'Журнал Runner недоступен или повреждён. Новые запуски заблокированы; проверьте папку данных и Docker вручную.'});
  const lockError=()=>({available:false,status:'Runner Unavailable',message:'Runner занят другим экземпляром приложения или недоступна блокировка.'});
  function acquire(){if(closed)return false;try{return !journal||journal.acquire()}catch{return false}}
@@ -88,16 +88,30 @@ export function createDockerRunner({enabled=true,runCommand=command,catalog=defa
  function syncPending(){if(!journal)return pending;pending=journal.read();return pending}
  async function cleanup(){
   if(!pending)return true;
+  try{journal?.assertCurrent(pending)}catch{return false}
   if(!pending.containerGone){
-   let removed;try{removed=await docker(pending.endpoint,['rm','-f',pending.name],{timeout:5000,maxOutput:1000})}catch{}
-   if(removed?.code===0&&!removed.failed&&!removed.timedOut){pending.containerGone=true}
-   else {let listed;try{listed=await docker(pending.endpoint,['ps','-a','--filter','name=^/'+pending.name+'$','--format','{{.Names}}'],{timeout:5000,maxOutput:1000})}catch{}
-    if(listed?.code===0&&!listed.failed&&!listed.timedOut&&!listed.truncated&&!String(listed.output??'').trim())pending.containerGone=true;
-    else return false;
+   let inspected;try{inspected=await docker(pending.endpoint,['inspect','--format','{{.Id}} {{index .Config.Labels "academy.component"}} {{index .Config.Labels "academy.session"}}',pending.containerId||pending.name],{timeout:5000,maxOutput:1000})}catch{}
+   if(inspected?.code===0&&!inspected.failed&&!inspected.timedOut&&inspected.truncated)return false;
+   if(inspected?.code===0&&!inspected.failed&&!inspected.timedOut&&!inspected.truncated){
+    const match=/^([a-f0-9]{64}) go-runner (academy-(?:project-)?[0-9a-f]{24})$/.exec(String(inspected.output||'').trim());
+    if(!match||match[2]!==pending.name||(pending.containerId&&pending.containerId!==match[1]))return false;
+    try{
+     journal?.assertCurrent(pending);
+     if(!pending.containerId){journal?.bindContainer(pending.endpoint,pending.name,match[1]);pending.containerId=match[1]}
+     journal?.assertCurrent(pending);
+    }catch{return false}
+    let removed;try{removed=await docker(pending.endpoint,['rm','-f',match[1]],{timeout:5000,maxOutput:1000})}catch{}
+    if(removed?.code===0&&!removed.failed&&!removed.timedOut&&!removed.truncated)pending.containerGone=true;
+    else {let listed;try{listed=await docker(pending.endpoint,['ps','-a','--no-trunc','--filter','id='+match[1],'--format','{{.ID}}'],{timeout:5000,maxOutput:1000})}catch{}
+     if(listed?.code===0&&!listed.failed&&!listed.timedOut&&!listed.truncated&&!String(listed.output??'').trim())pending.containerGone=true;else return false;
+    }
+   }else{
+    let listed;try{listed=await docker(pending.endpoint,pending.containerId?['ps','-a','--no-trunc','--filter','id='+pending.containerId,'--format','{{.ID}}']:['ps','-a','--filter','name=^/'+pending.name+'$','--format','{{.Names}}'],{timeout:5000,maxOutput:1000})}catch{}
+    if(listed?.code===0&&!listed.failed&&!listed.timedOut&&!listed.truncated&&!String(listed.output??'').trim())pending.containerGone=true;else return false;
    }
   }
-  if(pending.dir){try{journal?.validateWork();await rm(pending.dir,{recursive:true,force:true,maxRetries:3})}catch{return false}}
-  if(journal){try{journal.clear()}catch{return false}}
+  if(pending.dir){try{journal?.assertCurrent(pending);journal?.validateWork();await rm(pending.dir,{recursive:true,force:true,maxRetries:3})}catch{return false}}
+  if(journal){try{journal.clear(pending)}catch{return false}}
   pending=null;return true;
  }
  async function retryCleanup(){
@@ -169,7 +183,7 @@ export function createDockerRunner({enabled=true,runCommand=command,catalog=defa
    await Promise.all(writes);
    await Promise.all(files.map(file=>chmod(join(dir,file),0o644)));
    if(signal?.aborted)return cancelled();
-   const dockerArgs=['run',...(stdin!==undefined?['--interactive']:[]),'--name',name,'--rm','--pull=never','--network=none','--read-only','--cap-drop=ALL','--security-opt=no-new-privileges','--pids-limit=96','--memory=768m','--memory-swap=768m','--cpus=1','--user=65534:65534','--tmpfs','/tmp:rw,nosuid,nodev,size=512m','--mount',`type=bind,src=${dir},dst=/work,readonly`,'--workdir','/work','--env','HOME=/tmp','--env','GOCACHE=/tmp/gocache','--env','GOMODCACHE=/tmp/gomodcache','--env','GOPROXY=off','--env','GOSUMDB=off','--env','GOTOOLCHAIN=local','--env','GOWORK=off','--env','CGO_ENABLED=0','--entrypoint',mode==='format'?'/usr/local/go/bin/gofmt':'/usr/local/go/bin/go',IMAGE,...(playground?(mode==='format'?['/work/main.go']:['run','.',...(args??[])]):['test','-json','-count=1','-timeout=15s','.'])];
+   const dockerArgs=['run',...(stdin!==undefined?['--interactive']:[]),'--name',name,'--label','academy.component=go-runner','--label',`academy.session=${name}`,'--rm','--pull=never','--network=none','--read-only','--cap-drop=ALL','--security-opt=no-new-privileges','--pids-limit=96','--memory=768m','--memory-swap=768m','--cpus=1','--user=65534:65534','--tmpfs','/tmp:rw,nosuid,nodev,size=512m','--mount',`type=bind,src=${dir},dst=/work,readonly`,'--workdir','/work','--env','HOME=/tmp','--env','GOCACHE=/tmp/gocache','--env','GOMODCACHE=/tmp/gomodcache','--env','GOPROXY=off','--env','GOSUMDB=off','--env','GOTOOLCHAIN=local','--env','GOWORK=off','--env','CGO_ENABLED=0','--entrypoint',mode==='format'?'/usr/local/go/bin/gofmt':'/usr/local/go/bin/go',IMAGE,...(playground?(mode==='format'?['/work/main.go']:['run','.',...(args??[])]):['test','-json','-count=1','-timeout=15s','.'])];
    started=true; const result=await docker(endpoint,dockerArgs,{timeout:60000,maxOutput:MAX_OUTPUT,signal,...(stdin!==undefined?{input:stdin}:{})});
    if(signal?.aborted||result.cancelled)return cancelled();
    if(playground){
@@ -203,7 +217,7 @@ export function createDockerRunner({enabled=true,runCommand=command,catalog=defa
    if(moduleProxy){const proxyRoot=join(dir,'.academy-go-proxy');await mkdir(proxyRoot,{mode:0o755});await chmod(proxyRoot,0o755);for(const f of moduleProxy.files){const parts=f.path.split('/');let parent=proxyRoot;for(const part of parts.slice(0,-1)){parent=join(parent,part);await mkdir(parent,{recursive:true,mode:0o755});await chmod(parent,0o755)}const target=join(parent,parts.at(-1));await writeFile(target,Buffer.from(f.data,'base64'),{mode:0o644,flag:'wx'});await chmod(target,0o644)}}
    if(spec){const target=join(dir,'academy_check_test.go');await writeFile(target,spec.source,{mode:0o644,flag:'wx'});await chmod(target,0o644)}
    if(signal?.aborted)return cancelled();
-   const dockerArgs=['run',...(stdin!==undefined?['--interactive']:[]),'--name',name,'--rm','--pull=never','--network=none','--read-only','--cap-drop=ALL','--security-opt=no-new-privileges','--pids-limit=96','--memory=768m','--memory-swap=768m','--cpus=1','--user=65534:65534','--tmpfs','/tmp:rw,nosuid,nodev,size=512m','--mount',`type=bind,src=${dir},dst=/work,readonly`,'--workdir','/work','--env','HOME=/tmp','--env','GOCACHE=/tmp/gocache','--env','GOMODCACHE=/tmp/gomodcache','--env',moduleProxy?'GOPROXY=file:///work/.academy-go-proxy':'GOPROXY=off','--env','GOSUMDB=off','--env','GOTOOLCHAIN=local','--env','GOWORK=off','--env','CGO_ENABLED=0','--entrypoint','/usr/local/go/bin/go',IMAGE,...(mode==='run'?['run',runTarget??'.',...(args??[])]:mode==='assignment'?['test','-json','-count=1','-timeout=15s','.']:mode==='build'?['build','-o','/dev/null','./...']:['test','-count=1','-timeout=15s','./...'])];
+   const dockerArgs=['run',...(stdin!==undefined?['--interactive']:[]),'--name',name,'--label','academy.component=go-runner','--label',`academy.session=${name}`,'--rm','--pull=never','--network=none','--read-only','--cap-drop=ALL','--security-opt=no-new-privileges','--pids-limit=96','--memory=768m','--memory-swap=768m','--cpus=1','--user=65534:65534','--tmpfs','/tmp:rw,nosuid,nodev,size=512m','--mount',`type=bind,src=${dir},dst=/work,readonly`,'--workdir','/work','--env','HOME=/tmp','--env','GOCACHE=/tmp/gocache','--env','GOMODCACHE=/tmp/gomodcache','--env',moduleProxy?'GOPROXY=file:///work/.academy-go-proxy':'GOPROXY=off','--env','GOSUMDB=off','--env','GOTOOLCHAIN=local','--env','GOWORK=off','--env','CGO_ENABLED=0','--entrypoint','/usr/local/go/bin/go',IMAGE,...(mode==='run'?['run',runTarget??'.',...(args??[])]:mode==='assignment'?['test','-json','-count=1','-timeout=15s','.']:mode==='build'?['build','-o','/dev/null','./...']:['test','-count=1','-timeout=15s','./...'])];
    started=true;const result=await docker(endpoint,dockerArgs,{timeout:60000,maxOutput:MAX_OUTPUT,signal,...(stdin!==undefined?{input:stdin}:{})});
    if(signal?.aborted||result.cancelled)return cancelled();
    if(spec)return parseGoTest(result,spec.tests);

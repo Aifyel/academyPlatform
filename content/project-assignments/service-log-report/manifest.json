@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "id": "service-log-report",
+  "tests": [
+    "TestAcademyReportEmptyAndSorted",
+    "TestAcademyReportInvalidInput",
+    "TestAcademyReportLimits",
+    "TestAcademyReportIOErrors",
+    "TestAcademyReportDuplicateKeys"
+  ]
+}

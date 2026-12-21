@@ -11,7 +11,25 @@ function setup(){cleanup();sessionStorage.clear();globalThis.confirm=()=>true}fu
 test('create, save snapshot, stop and reconnect to same database',async()=>{setup();let exists=false,connected=false;const calls=[];globalThis.fetch=async(url,options)=>{const body=JSON.parse(options.body);calls.push({url,body});if(url.endsWith('/status'))return response({exists,connected,restoreRecovery:null});if(url.endsWith('/start')){exists=true;connected=true;return response(connection)}if(url.endsWith('/resume')){connected=true;return response(connection)}if(url.endsWith('/stop')){connected=false;return response({ok:true})}if(url.endsWith('/save'))return response({ok:true});if(url.endsWith('/query'))return response({ok:true,sets:[{command:'SELECT',columns:['n'],rows:[[42]],affectedRows:1}]});throw Error(url)};
  show();await screen.findByText('Создать постоянную базу');fireEvent.click(screen.getByText('Создать постоянную базу'));await screen.findByText('25432');fireEvent.change(screen.getByLabelText('SQL A'),{target:{value:'select 42'}});fireEvent.click(screen.getByText('Выполнить A'));await screen.findByText('42');assert.ok(calls.some(c=>c.url==='/api/persistent-postgres/query'&&c.body.query==='select 42'));assert.ok(sessionStorage.getItem('academy.postgres.persistent.queries.v1'));assert.equal(sessionStorage.getItem('academy.postgres.docker.queries.v1'),null);fireEvent.click(screen.getByText('Сохранить локальный снимок'));await screen.findByText(/Снимок сохранён/);assert.ok(calls.some(c=>c.url==='/api/postgres-snapshots/save'&&c.body.source==='persistent'));fireEvent.click(screen.getByText('Остановить сервер, сохранить том'));await screen.findByText('Подключить постоянную базу');fireEvent.click(screen.getByText('Подключить постоянную базу'));await screen.findByText('25432');cleanup()});
 
-test('stop failure clears uncertain client state instead of presenting it as active',async()=>{setup();globalThis.fetch=async(url)=>{if(url.endsWith('/status'))return response({exists:true,connected:false,restoreRecovery:null});if(url.endsWith('/resume'))return response(connection);if(url.endsWith('/stop'))return {ok:false,json:async()=>({error:'Остановка не подтверждена'})};return response({ok:true})};show();await screen.findByText('Подключить постоянную базу');fireEvent.click(screen.getByText('Подключить постоянную базу'));await screen.findByText('25432');fireEvent.click(screen.getByText('Остановить сервер, сохранить том'));await screen.findByText('Остановка не подтверждена');assert.equal(screen.queryByText('25432'),null);assert.ok(screen.getByText('Подключить постоянную базу'));cleanup()});
+test('unconfirmed stop preserves unsaved SQL, hides credentials and permits retry',async()=>{
+ setup();const original=dom.window.Storage.prototype.setItem;let fails=true;
+ dom.window.Storage.prototype.setItem=function(key,value){if(key==='academy.postgres.persistent.queries.v1')throw Error('storage unavailable');return original.call(this,key,value)};
+ try{
+  globalThis.fetch=async(url)=>{if(url.endsWith('/status'))return response({exists:true,connected:true,cleanupPending:!fails,restoreRecovery:null});if(url.endsWith('/resume'))return response(connection);if(url.endsWith('/stop')){if(fails){fails=false;return {ok:false,status:503,json:async()=>({error:'Остановка не подтверждена',cleanupPending:true})}}return response({ok:true})}throw Error(url)};
+  show();await screen.findByText('Подключить постоянную базу');fireEvent.click(screen.getByText('Подключить постоянную базу'));await screen.findByText('25432');
+  fireEvent.change(screen.getByLabelText('SQL A'),{target:{value:'SELECT 42;'}});await screen.findByText(/Черновики не сохранены/);
+  fireEvent.click(screen.getByText('Остановить сервер, сохранить том'));await screen.findByText('Повторить остановку');
+  assert.ok(screen.getByDisplayValue('SELECT 42;'));assert.equal(screen.getByText('Выполнить A').disabled,true);assert.equal(screen.getByText('Выгрузить SQL A').disabled,false);assert.equal(screen.queryByText('25432'),null);assert.equal(screen.queryByText('secret'),null);
+  fireEvent.click(screen.getByText('Повторить остановку'));await screen.findByText('Подключить постоянную базу');
+ }finally{dom.window.Storage.prototype.setItem=original;cleanup()}
+});
+
+test('a fresh tab can recover a cleanup-only session without credentials',async()=>{
+ setup();globalThis.fetch=async(url)=>{if(url.endsWith('/status'))return response({exists:true,connected:true,cleanupPending:true,restoreRecovery:null});if(url.endsWith('/resume'))return response({ok:true,session:'token',cleanupPending:true});throw Error(url)};
+ show();fireEvent.click(await screen.findByText('Подключить постоянную базу'));await screen.findByText('Повторить остановку');
+ assert.equal(screen.queryByText('25432'),null);assert.equal(screen.getByText('Выполнить A').disabled,true);assert.equal(screen.getByText('Выгрузить SQL A').disabled,false);cleanup();
+});
+
 test('volume deletion requires typed confirmation and refreshes status',async()=>{setup();let exists=true,count=0;globalThis.prompt=()=>'';globalThis.fetch=async(url)=>{if(url.endsWith('/status'))return response({exists,restoreRecovery:null});if(url.endsWith('/delete')){count++;exists=false;return response({ok:true})}throw Error(url)};show();await screen.findByText('Удалить постоянную базу');fireEvent.click(screen.getByText('Удалить постоянную базу'));assert.equal(count,0);globalThis.prompt=()=> 'УДАЛИТЬ';fireEvent.click(screen.getByText('Удалить постоянную базу'));await screen.findByText('Создать постоянную базу');assert.equal(count,1);cleanup()});
 test('database switching sends chosen restored database',async()=>{setup();const name='academy_restored_0123456789abcdef0123456789abcdef';let selected;globalThis.fetch=async(url,options)=>{if(url.endsWith('/status'))return response({exists:true,restoreRecovery:null});if(url.endsWith('/resume'))return response({...connection,database:'academy'});if(url.endsWith('/databases'))return response({databases:['academy',name],pending:[],restoreRecovery:null,current:'academy',restoreRecovery:null});if(url.endsWith('/select-database')){selected=JSON.parse(options.body).database;return response({database:selected})}throw Error(url)};show();await screen.findByText('Подключить постоянную базу');fireEvent.click(screen.getByText('Подключить постоянную базу'));await screen.findByText('Обновить список баз');fireEvent.click(screen.getByText('Обновить список баз'));await screen.findByText(name);fireEvent.click(screen.getByText(name));await screen.findByText(/База переключена/);assert.equal(selected,name);cleanup()});
 test('a rejected busy stop keeps the connection and warns about uncommitted transactions',async()=>{setup();let warning='';globalThis.confirm=text=>(warning=text,true);globalThis.fetch=async(url)=>{if(url.endsWith('/status'))return response({exists:true,connected:true,restoreRecovery:null});if(url.endsWith('/resume'))return response(connection);if(url.endsWith('/stop'))return {ok:false,status:409,json:async()=>({error:'Дождитесь завершения SQL-запросов.'})};throw Error(url)};show();await screen.findByText('Подключить постоянную базу');fireEvent.click(screen.getByText('Подключить постоянную базу'));await screen.findByText('25432');fireEvent.click(screen.getByText('Остановить сервер, сохранить том'));await screen.findByText('Дождитесь завершения SQL-запросов.');assert.match(warning,/незавершённые транзакции/);assert.ok(screen.getByText('25432'));assert.ok(screen.getByText('Остановить сервер, сохранить том'));cleanup()});
@@ -48,3 +66,69 @@ test('selected restored database and unreviewed restore cannot be deleted',async
 test('failed or timed-out deletion discards the list and requires a manual refresh',async()=>{setup();const name='academy_restored_'+('a'.repeat(32));let signal,calls=0;globalThis.prompt=()=>name;globalThis.fetch=async(url,opts)=>{if(url.endsWith('/status'))return response({exists:true,restoreRecovery:null});if(url.endsWith('/resume'))return response(connection);if(url.endsWith('/databases'))return response({current:'academy',databases:['academy',name],pending:[],restoreRecovery:null});if(url.endsWith('/delete-restored')){calls++;signal=opts.signal;return new Promise((_,reject)=>signal.addEventListener('abort',()=>reject(Error('aborted')),{once:true}))}throw Error(url)};render(React.createElement(Component,{onDirtyChange:()=>{},Editor,deleteTimeoutMs:40}));await screen.findByText('Подключить постоянную базу');fireEvent.click(screen.getByText('Подключить постоянную базу'));await screen.findByText('25432');fireEvent.click(screen.getByText('Обновить список баз'));fireEvent.click(await screen.findByRole('button',{name:'Удалить базу '+name}));await screen.findByText(/Результат удаления не подтверждён/);assert.equal(signal.aborted,true);assert.equal(calls,1);assert.equal(screen.queryByRole('button',{name:'Удалить базу '+name}),null);assert.ok(screen.getByText(/Превышено время ожидания/));cleanup()});
 
 test('malformed deletion success cannot be presented as confirmed',async()=>{setup();const name='academy_restored_'+('a'.repeat(32));globalThis.prompt=()=>name;globalThis.fetch=async(url)=>{if(url.endsWith('/status'))return response({exists:true,restoreRecovery:null});if(url.endsWith('/resume'))return response(connection);if(url.endsWith('/databases'))return response({current:'academy',databases:['academy',name],pending:[],restoreRecovery:null});if(url.endsWith('/delete-restored'))return response({ok:true,database:'academy_restored_'+('b'.repeat(32))});throw Error(url)};show();await screen.findByText('Подключить постоянную базу');fireEvent.click(screen.getByText('Подключить постоянную базу'));await screen.findByText('25432');fireEvent.click(screen.getByText('Обновить список баз'));fireEvent.click(await screen.findByRole('button',{name:'Удалить базу '+name}));await screen.findByText(/Ответ не подтвердил выбранную базу/);assert.ok(screen.getByText(/Результат удаления не подтверждён/));assert.equal(screen.queryByRole('button',{name:'Удалить базу '+name}),null);cleanup()});
+
+test('cleanup indication from SQL in another tab quarantines the open editor',async()=>{
+ setup();globalThis.fetch=async(url)=>{if(url.endsWith('/status'))return response({exists:true,restoreRecovery:null});if(url.endsWith('/resume'))return response(connection);if(url.endsWith('/query'))return {ok:false,status:409,json:async()=>({error:'Остановка не подтверждена',cleanupPending:true})};throw Error(url)};
+ show();fireEvent.click(await screen.findByText('Подключить постоянную базу'));await screen.findByText('25432');fireEvent.change(screen.getByLabelText('SQL A'),{target:{value:'SELECT 9;'}});
+ fireEvent.click(screen.getByText('Выполнить A'));await screen.findByText('Повторить остановку');assert.equal(screen.getByText('Выполнить A').disabled,true);assert.equal(screen.getByText('Выгрузить SQL A').disabled,false);assert.ok(screen.getByDisplayValue('SELECT 9;'));assert.equal(screen.queryByText('secret'),null);cleanup();
+});
+
+test('lost stop response followed by absent session retains draft until explicit dismissal',async()=>{
+ setup();let calls=0;globalThis.fetch=async(url)=>{
+  if(url.endsWith('/status'))return response({exists:true,connected:false,restoreRecovery:null});
+  if(url.endsWith('/resume'))return response(connection);
+  if(url.endsWith('/stop')){if(++calls===1)throw Error('connection lost');return {ok:false,status:410,json:async()=>({error:'Подключение отсутствует',sessionEnded:true})}}throw Error(url);
+ };
+ show();fireEvent.click(await screen.findByText('Подключить постоянную базу'));await screen.findByText('25432');fireEvent.change(screen.getByLabelText('SQL A'),{target:{value:'SELECT 77;'}});
+ fireEvent.click(screen.getByText('Остановить сервер, сохранить том'));await screen.findByText('Повторить остановку');assert.ok(screen.getByDisplayValue('SELECT 77;'));
+ fireEvent.click(screen.getByText('Повторить остановку'));await screen.findByText('Подключение отсутствует');assert.ok(screen.getByDisplayValue('SELECT 77;'));assert.equal(screen.getByText('Выгрузить SQL A').disabled,false);
+ fireEvent.click(screen.getByText('Скрыть панель после сохранения SQL'));await screen.findByText('Подключить постоянную базу');cleanup();
+});
+
+test('persisted stop intent blocks connect and delete until explicit manual acknowledgement',async()=>{
+ setup();const op='a'.repeat(32);let intent={operation:op},acknowledged,confirmed='';
+ globalThis.confirm=text=>(confirmed=text,true);globalThis.fetch=async(url,options)=>{
+  if(url.endsWith('/status'))return response({exists:true,connected:false,restoreRecovery:null,stopRecovery:intent});
+  if(url.endsWith('/acknowledge-stop')){acknowledged=JSON.parse(options.body);intent=null;return response({ok:true})}throw Error(url);
+ };
+ show();await screen.findByText(/Результат остановки может быть неизвестен/);
+ assert.equal(screen.getByText('Подключить постоянную базу').disabled,true);assert.equal(screen.getByText('Удалить постоянную базу').disabled,true);
+ fireEvent.click(screen.getByText('Я проверил Docker, снять отметку остановки'));await screen.findByText(/Отметка остановки сброшена вручную/);
+ assert.match(confirmed,/прежние операции остановки завершились/);assert.deepEqual(acknowledged,{confirmed:true,expectedOperation:op});assert.equal(screen.getByText('Подключить постоянную базу').disabled,false);cleanup();
+});
+
+test('corrupt or changed stop intent remains blocked after failed acknowledgement',async()=>{
+ setup();const op='a'.repeat(32);let mode='changed';globalThis.fetch=async(url)=>{
+  if(url.endsWith('/status'))return response({exists:true,connected:false,restoreRecovery:null,stopRecovery:mode==='corrupt'?{corrupt:true}:{operation:op}});
+  if(url.endsWith('/acknowledge-stop'))return {ok:false,status:409,json:async()=>({error:'Отметка остановки изменилась'})};throw Error(url);
+ };
+ show();await screen.findByText(/Результат остановки может быть неизвестен/);fireEvent.click(screen.getByText('Я проверил Docker, снять отметку остановки'));await screen.findByText('Отметка остановки изменилась');
+ assert.equal(screen.getByText('Подключить постоянную базу').disabled,true);mode='corrupt';fireEvent.click(screen.getByText('Обновить состояние'));await screen.findByText(/Отметка остановки повреждена/);assert.equal(screen.getByText('Я проверил Docker, снять отметку остановки').disabled,true);cleanup();
+});
+
+test('successful retry after uncertainty still requires review of persisted stop intent',async()=>{
+ setup();const op='b'.repeat(32);let state='ready';globalThis.fetch=async(url)=>{
+  if(url.endsWith('/status'))return response({exists:true,connected:state==='uncertain',cleanupPending:state==='uncertain',stopRecovery:state==='ready'?null:{operation:op},restoreRecovery:null});
+  if(url.endsWith('/resume'))return response(connection);
+  if(url.endsWith('/stop')){if(state==='ready'){state='uncertain';return {ok:false,status:503,json:async()=>({error:'Остановка не подтверждена',cleanupPending:true})}}state='review';return response({ok:true,stopRecovery:{operation:op}})}throw Error(url);
+ };
+ show();fireEvent.click(await screen.findByText('Подключить постоянную базу'));await screen.findByText('25432');fireEvent.click(screen.getByText('Остановить сервер, сохранить том'));await screen.findByText('Повторить остановку');
+ assert.equal(screen.getByText('Я проверил Docker, снять отметку остановки').disabled,true);fireEvent.click(screen.getByText('Повторить остановку'));await screen.findByText('Подключить постоянную базу');
+ assert.equal(screen.getByText('Подключить постоянную базу').disabled,true);assert.equal(screen.getByText('Я проверил Docker, снять отметку остановки').disabled,false);cleanup();
+});
+
+test('missing persistent container requires manual review before explicitly confirming recreation',async()=>{
+ setup();let answers=[false,true],prompts=[],requests=[];globalThis.confirm=text=>(prompts.push(text),answers.shift());
+ globalThis.fetch=async(url,options)=>{
+  if(url.endsWith('/status'))return response({exists:true,restoreRecovery:null,stopRecovery:null});
+  if(url.endsWith('/resume')){const body=JSON.parse(options.body);requests.push(body);return body.confirmedCreate?response(connection):{ok:false,status:409,json:async()=>({error:'Контейнер не найден',containerMissing:true})}}throw Error(url);
+ };
+ show();fireEvent.click(await screen.findByText('Подключить постоянную базу'));await screen.findByText('Создание контейнера отменено. Проверьте Docker Desktop вручную.');assert.deepEqual(requests,[{}]);
+ fireEvent.click(screen.getByText('Подключить постоянную базу'));await screen.findByText('25432');assert.deepEqual(requests,[{},{},{confirmedCreate:true}]);assert.ok(prompts.every(x=>/переименован/.test(x)&&/ни один другой контейнер не использует этот том/.test(x)));cleanup();
+});
+
+test('uncertain session validation quarantines the editor without losing its draft',async()=>{
+ setup();globalThis.fetch=async(url)=>{if(url.endsWith('/status'))return response({exists:true,restoreRecovery:null,stopRecovery:null});if(url.endsWith('/resume'))return response(connection);if(url.endsWith('/session'))return {ok:false,status:503,json:async()=>({error:'Состояние контейнера не подтверждено',cleanupPending:true})};throw Error(url)};
+ show();fireEvent.click(await screen.findByText('Подключить постоянную базу'));await screen.findByText('25432');fireEvent.change(screen.getByLabelText('SQL A'),{target:{value:'SELECT 22;'}});
+ fireEvent.click(screen.getByText('Проверить подключение'));await screen.findByText('Повторить остановку');assert.equal(screen.queryByText('secret'),null);assert.ok(screen.getByDisplayValue('SELECT 22;'));assert.equal(screen.getByText('Выполнить A').disabled,true);assert.equal(screen.getByText('Выгрузить SQL A').disabled,false);cleanup();
+});

@@ -580,14 +580,14 @@ export function createApp(dbPath = ':memory:', options = {}) {
         }catch(e){if(!res.destroyed)return json(res,e.status||503,{error:e.status?e.message:'Не удалось выполнить операцию с локальным снимком.'})}finally{res.off('close',closed)}
         return;
       }
-      if(req.method==='POST' && ['/api/persistent-postgres/status','/api/persistent-postgres/start','/api/persistent-postgres/resume','/api/persistent-postgres/session','/api/persistent-postgres/stop','/api/persistent-postgres/query','/api/persistent-postgres/reset','/api/persistent-postgres/archive','/api/persistent-postgres/delete','/api/persistent-postgres/databases','/api/persistent-postgres/select-database','/api/persistent-postgres/acknowledge-restore','/api/persistent-postgres/delete-restored'].includes(path)){
+      if(req.method==='POST' && ['/api/persistent-postgres/status','/api/persistent-postgres/start','/api/persistent-postgres/resume','/api/persistent-postgres/session','/api/persistent-postgres/stop','/api/persistent-postgres/query','/api/persistent-postgres/reset','/api/persistent-postgres/archive','/api/persistent-postgres/delete','/api/persistent-postgres/databases','/api/persistent-postgres/select-database','/api/persistent-postgres/acknowledge-restore','/api/persistent-postgres/acknowledge-stop','/api/persistent-postgres/delete-restored'].includes(path)){
         if(req.headers['x-academy-development-proxy'])return json(res,403,{error:'Лаборатория доступна только в локальной собранной версии.'});
         if(!req.headers.origin||!/^127\.0\.0\.1:\d+$/.test(host)||req.headers.origin!==`http://${host}`)return json(res,403,{error:'Лаборатория доступна только через локальный адрес приложения.'});
         const controller=new AbortController();const closed=()=>{if(!res.writableEnded)controller.abort()};res.once('close',closed);if(res.destroyed)controller.abort();
         try{let result;
           if(path.endsWith('/status'))result=await persistentPostgres.status();
           else if(path.endsWith('/start'))result=await persistentPostgres.start(body?.confirmed,{signal:controller.signal});
-          else if(path.endsWith('/resume'))result=await persistentPostgres.resume({signal:controller.signal});
+          else if(path.endsWith('/resume'))result=await persistentPostgres.resume({signal:controller.signal,confirmedCreate:body?.confirmedCreate===true});
           else if(path.endsWith('/session'))result=await persistentPostgres.session(body?.session);
           else if(path.endsWith('/query'))result=await persistentPostgres.query(body?.session,body?.slot,body?.query,{signal:controller.signal});
           else if(path.endsWith('/reset'))result=await persistentPostgres.reset(body?.session,body?.slot);
@@ -596,6 +596,7 @@ export function createApp(dbPath = ':memory:', options = {}) {
           else if(path.endsWith('/databases'))result=await persistentPostgres.databases(body?.session);
           else if(path.endsWith('/select-database'))result=await persistentPostgres.selectDatabase(body?.session,body?.database);
           else if(path.endsWith('/acknowledge-restore'))result=await persistentPostgres.acknowledgeRestore(body?.session,body?.confirmed,body?.expectedOperation);
+          else if(path.endsWith('/acknowledge-stop'))result=await persistentPostgres.acknowledgeStop(body?.confirmed,body?.expectedOperation);
           else if(path.endsWith('/delete-restored'))result=await persistentPostgres.deleteRestoredDatabase(body?.session,body?.database,body?.confirmed);
           else result=await persistentPostgres.stop(body?.session);
           if(res.destroyed)return;

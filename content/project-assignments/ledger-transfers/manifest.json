@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "id": "ledger-transfers",
+  "tests": [
+    "TestAcademyLedgerAccounts",
+    "TestAcademyLedgerValidation",
+    "TestAcademyLedgerReplay",
+    "TestAcademyLedgerErrorsAndAtomicity",
+    "TestAcademyLedgerConcurrentReplay",
+    "TestAcademyLedgerConcurrentTransfers"
+  ]
+}

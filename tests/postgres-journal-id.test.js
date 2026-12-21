@@ -28,7 +28,7 @@ test('journal atomically binds a PostgreSQL ID and rejects mismatches and invali
  }finally{j.release();j.close();rmSync(dir,{recursive:true,force:true})}
 });
 
-test('Go runner rejects PostgreSQL v2 journal records',()=>{
+test('Go runner rejects PostgreSQL names even in v2 journal records',()=>{
  const dir=temp(),j=createRunnerJournal(dir);
  try{writeFileSync(join(dir,'pending.json'),JSON.stringify({version:2,endpoint,name,containerId}));assert.throws(()=>j.read())}
  finally{j.close();rmSync(dir,{recursive:true,force:true})}
@@ -117,4 +117,23 @@ test('journal rejects invalid UTF-8 and oversized files without accepting them',
  const dir=temp(),j=createRunnerJournal(dir,{kind:'postgres'});
  try{writeFileSync(join(dir,'pending.json'),Buffer.from([0x7b,0x22,0xff,0x22,0x7d]));assert.throws(()=>j.read());writeFileSync(join(dir,'pending.json'),Buffer.alloc(4097,0x20));assert.throws(()=>j.read())}
  finally{j.close();rmSync(dir,{recursive:true,force:true})}
+});
+
+test('recovery retains a journal replaced while Docker inspection is pending',async()=>{
+ const dir=temp(),j=createRunnerJournal(dir,{kind:'postgres'});assert.equal(j.acquire(),true);j.start(endpoint,name);j.bindContainer(endpoint,name,containerId);j.release();
+ const changed=JSON.stringify({version:2,endpoint,name,containerId:otherId}),calls=[];
+ const lab=createDockerPostgres({journal:j,runCommand:async(_cmd,args)=>{calls.push(args);if(args[2]==='inspect'){writeFileSync(join(dir,'pending.json'),changed);return {code:0,output:`${containerId} postgres-lab ${name}`}}throw Error('unexpected command')}});
+ try{assert.equal((await lab.recover(true)).status,503);assert.equal(readFileSync(join(dir,'pending.json'),'utf8'),changed);assert.equal(calls.some(a=>a[2]==='rm'),false)}finally{await lab.close();rmSync(dir,{recursive:true,force:true})}
+});
+
+test('active cleanup retains a journal replaced during Docker removal',async()=>{
+ const dir=temp(),j=createRunnerJournal(dir,{kind:'postgres'});let dockerName,changed;
+ const lab=createDockerPostgres({journal:j,createSql:()=>({close(){}}),runCommand:async(_cmd,args)=>{
+  if(args[0]==='context')return {code:0,output:endpoint};const sub=args[2];
+  if(sub==='run'){dockerName=args[args.indexOf('--name')+1];return {code:0,output:containerId}}
+  if(sub==='inspect')return {code:0,output:`${containerId} postgres-lab ${dockerName}`};
+  if(sub==='exec')return {code:0,output:'ready'};if(sub==='port')return {code:0,output:'127.0.0.1:25432'};
+  if(sub==='rm'){changed=JSON.stringify({version:2,endpoint,name:dockerName,containerId:otherId});writeFileSync(join(dir,'pending.json'),changed);return {code:0,output:''}}return {code:0,output:''};
+ }});
+ try{const started=await lab.start(true);assert.equal(started.status,201);const stopped=await lab.stop(started.body.session);assert.equal(stopped.status,503);assert.equal(stopped.body.cleanupPending,true);assert.equal(readFileSync(join(dir,'pending.json'),'utf8'),changed)}finally{await lab.close();rmSync(dir,{recursive:true,force:true})}
 });

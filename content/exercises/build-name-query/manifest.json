@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "id": "build-name-query",
+  "openTests": ["TestBuildNameQueryExamples"],
+  "hiddenTests": ["TestBuildNameQueryValidation", "TestBuildNameQueryInjection"]
+}
