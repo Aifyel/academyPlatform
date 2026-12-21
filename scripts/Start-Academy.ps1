@@ -2,6 +2,8 @@
 $ErrorActionPreference = 'Stop'
 $Root = Split-Path -Parent $PSScriptRoot
 $Url = 'http://127.0.0.1:3001'
+$DockerHelper = Join-Path $PSScriptRoot 'docker-prepare.ps1'
+if (Test-Path -LiteralPath $DockerHelper -PathType Leaf) { . $DockerHelper }
 # Единая точка входа: в папке поставки программы ещё нет (только архив и установщик) — сначала установка.
 if (-not (Test-Path (Join-Path $Root 'portable.json')) -and -not (Test-Path (Join-Path $Root 'package.json'))) {
   $installer = Join-Path $PSScriptRoot 'Install-Academy.ps1'
@@ -40,6 +42,17 @@ elseif ($Portable) { $Data = Join-Path (Split-Path -Parent $Root) 'data' }
 else { $Data = Join-Path $Root 'data' }
 $env:ACADEMY_DATA_DIR = $Data
 New-Item -ItemType Directory -Force -Path $Data | Out-Null
+# Проверка подключения приложения к Docker при запуске: ограничена по времени и
+# никогда не блокирует старт — без Docker доступны чтение и встроенная SQL-песочница.
+if (Get-Command Test-AcademyDocker -ErrorAction SilentlyContinue) {
+  try {
+    $dockerStatus = Test-AcademyDocker
+    if ($dockerStatus.Available) { Write-Host "Docker: доступен ($($dockerStatus.Endpoint))" }
+    else { Write-Host "Docker: недоступен ($($dockerStatus.Reason)) Go/PostgreSQL функции требуют Docker Desktop; чтение материалов доступно без него." }
+  } catch {
+    Write-Host 'Docker: проверка не завершена, запуск продолжается.'
+  }
+}
 $process = Start-Process -FilePath $node -ArgumentList 'server/index.js' -WorkingDirectory $Root -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $Data 'server.log') -RedirectStandardError (Join-Path $Data 'server-error.log')
 for ($i = 0; $i -lt 30; $i++) {
   Start-Sleep -Milliseconds 250
