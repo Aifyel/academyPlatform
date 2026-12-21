@@ -14,7 +14,7 @@ for(const lesson of catalog.lessons){
 }
 
 test('every published package-main Go example runs with trusted Go',{skip:!process.env.ACADEMY_TEST_GO,timeout:300000},()=>{
- assert.equal(entries.length,20);
+ assert.equal(entries.length,21);
  const root=mkdtempSync(join(tmpdir(),'academy-published-go-'));
  try{
   writeFileSync(join(root,'go.mod'),'module audit.local/published\n\ngo 1.26\n');
