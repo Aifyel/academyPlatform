@@ -9,6 +9,7 @@ const passingState=task=>({
  edges:task.edges.map(([from,to])=>({from,to})),
  rationale:'Обоснование решения для задания главы и компромиссов выбранной схемы.',
  checks:Object.fromEntries(task.checks.map(check=>[check.id,true])),
+ decisions:Object.fromEntries((task.decisions||[]).map(item=>[item.id,item.options.find(option=>option.correct).id])),
  model:{...task.calculation?.model}
 });
 test('every system design chapter has an embedded building task',()=>{
@@ -32,6 +33,10 @@ test('builder evaluation rejects missing links, forbidden bypasses and wrong cal
  const bypass=passingState(api);bypass.edges.push({from:'client',to:'db'});
  assert.equal(evaluateSystemDesignTask(api,bypass).passed,false);
  assert.ok(evaluateSystemDesignTask(api,bypass).issues.some(i=>i.id==='forbidden-edge:client→db'));
+ const wrongDecision=passingState(capacity);
+ const decisionItem=capacity.decisions[0];
+ wrongDecision.decisions[decisionItem.id]=decisionItem.options.find(option=>!option.correct).id;
+ assert.ok(evaluateSystemDesignTask(capacity,wrongDecision).issues.some(i=>i.id==='decision:'+decisionItem.id));
  const media=systemDesignTaskForLesson('sd-worked-media');
  const wrong=passingState(media);wrong.model={...wrong.model,recordSize:1024};
  const wrongResult=evaluateSystemDesignTask(media,wrong);

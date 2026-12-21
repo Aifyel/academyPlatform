@@ -13,3 +13,25 @@
 .sql-result tbody tr:hover td{background:rgb(103 232 249/.06)}
 .sd-node{border-radius:10px;box-shadow:var(--shadow-sm,0 6px 18px rgb(0 0 0/.18))}
 .sd-scheme{border-radius:14px}
+/* Guided System Design task: goal, steps, hint, live progress, decisions */
+.sd-goal{background:rgb(103 232 249/.08);border:1px solid rgb(103 232 249/.25);border-radius:10px;padding:9px 12px}
+.sd-steps{margin:14px 0}
+.sd-steps ol{margin:8px 0 0;padding-left:22px;color:var(--text);font-size:13px;line-height:1.55}
+.sd-steps li{margin:4px 0}
+.sd-hint{margin-top:10px;border:1px dashed var(--line);border-radius:10px;padding:9px 12px}
+.sd-hint summary{display:flex;align-items:center;gap:6px;cursor:pointer;color:var(--cyan);font-size:12px}
+.sd-hint p{margin:8px 0 2px;color:var(--muted);font-size:12px;line-height:1.55}
+.sd-progress{margin:16px 0;border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--input)}
+.sd-progress h3{display:flex;align-items:center;gap:7px;margin:0 0 8px;font-size:13px}
+.sd-progress ul{margin:0;padding-left:20px;color:var(--muted);font-size:12px;line-height:1.6}
+.sd-progress-done{display:flex;align-items:center;gap:7px;margin:0;color:#7be2a8;font-size:12.5px}
+.sd-decisions{margin:16px 0}
+.sd-decision{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:10px 0}
+.sd-decision legend{padding:0 6px;color:var(--text);font-size:13px;font-weight:600}
+.sd-decision-option{display:flex;gap:9px;align-items:flex-start;margin:9px 0;padding:9px 11px;border:1px solid var(--line);border-radius:9px;cursor:pointer;font-size:12.5px;line-height:1.5;color:var(--text)}
+.sd-decision-option:hover{border-color:#3f6b7d}
+.sd-decision-option.selected{border-color:var(--cyan);background:rgb(103 232 249/.08)}
+.sd-decision-option input{margin-top:2px;accent-color:var(--cyan)}
+.sd-decision-feedback{margin:8px 0 0;color:#ffbd9e;font-size:12px;line-height:1.55}
+.sd-decision-ok{display:flex;align-items:center;gap:6px;margin:8px 0 0;color:#7be2a8;font-size:12px}
+.calc-results small{color:var(--muted);font-size:10px;display:block;margin-top:3px}

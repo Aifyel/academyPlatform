@@ -13,6 +13,7 @@ test('system design chapters embed a guided builder in the lesson',()=>{
  const connect=(from,to)=>{fireEvent.change(screen.getByLabelText('Источник связи'),{target:{value:from}});fireEvent.change(screen.getByLabelText('Приёмник связи'),{target:{value:to}});fireEvent.click(screen.getByText('Соединить компоненты'))};
  connect('client','lb');connect('lb','api');connect('api','redis');connect('api','db');
  fireEvent.change(screen.getByLabelText('Обоснование схемы'),{target:{value:'Оценка исходит из равномерного среднего за сутки и пика в три раза; короткий всплеск она не описывает, поэтому нужен запас по мощности.'}});
+ fireEvent.click(screen.getByLabelText(/Считать нагрузку по пиковому RPS/));
  for(const box of screen.getAllByRole('checkbox'))fireEvent.click(box);
  fireEvent.click(screen.getByText('Проверить схему'));
  assert.ok(screen.getByText(/Задание собрано верно/));cleanup()});
