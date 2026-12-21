@@ -310,7 +310,7 @@ export function createApp(dbPath = ':memory:', options = {}) {
         }
       }
       if (req.method==='GET' && path==='/api/catalog') {
-        return json(res,200,{...catalog,lessons:catalog.lessons.map(l=>({...l,question:{prompt:l.question.prompt,options:l.question.options},...(l.quiz!==undefined?{quiz:publicLessonQuiz(l.quiz)}:{}),exercise:l.exercise && {...l.exercise,solution:undefined},...(l.exercises?{exercises:l.exercises.map(e=>({...e,solution:undefined}))}:{})}))});
+        return json(res,200,{...catalog,lessons:catalog.lessons.map(l=>({...l,question:{prompt:l.question.prompt,options:l.question.options},...(l.quiz!==undefined?{quiz:publicLessonQuiz(l.quiz)}:{}),...(l.exercises?{exercises:l.exercises.map(e=>({...e,solution:undefined}))}:{})}))});
       }
       if(req.method==='GET' && path==='/api/exam-sessions') {
         expireExams(now());

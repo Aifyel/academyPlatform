@@ -88,6 +88,28 @@
           "expected": "WITH ranked AS (\n  SELECT id, task_id, status,\n         ROW_NUMBER() OVER (PARTITION BY task_id ORDER BY occurred_at DESC, id DESC) AS rn\n  FROM task_events\n)\nSELECT t.id, t.title, r.id AS event_id, r.status\nFROM tasks AS t LEFT JOIN ranked AS r ON r.task_id = t.id AND r.rn = 1\nORDER BY t.id"
         }
       ]
+    },
+    {
+      "id": "sql-category-above-average",
+      "title": "Категории с расходами выше средней",
+      "description": "Таблицы categories(id integer PRIMARY KEY, name text NOT NULL) и expenses(id integer PRIMARY KEY, category_id integer NOT NULL REFERENCES categories(id), amount integer NOT NULL, paid boolean NOT NULL). Для каждой категории вычислите сумму amount только оплаченных записей (paid = true) под именем paid_total; категория без оплаченных записей имеет итог 0. Верните id, name и paid_total только тех категорий, чей paid_total строго выше среднего paid_total по всем категориям (категории с нулём участвуют в среднем). Порядок: paid_total по убыванию, затем name по возрастанию. Неоплаченные записи не должны влиять ни на итог категории, ни на среднее значение.",
+      "starter": "SELECT c.id, c.name, COALESCE(SUM(e.amount) FILTER (WHERE e.paid), 0) AS paid_total\nFROM categories AS c\nLEFT JOIN expenses AS e ON e.category_id = c.id\nGROUP BY c.id, c.name;",
+      "ordered": true,
+      "checkColumns": true,
+      "cases": [
+        {
+          "setup": "CREATE TABLE categories (id integer PRIMARY KEY, name text NOT NULL); CREATE TABLE expenses (id integer PRIMARY KEY, category_id integer NOT NULL REFERENCES categories(id), amount integer NOT NULL, paid boolean NOT NULL); INSERT INTO categories VALUES (1,'Food'),(2,'Travel'),(3,'Books'),(4,'Gifts'); INSERT INTO expenses VALUES (1,1,100,true),(2,1,50,true),(3,2,300,true),(4,3,999,false),(5,4,500,false);",
+          "expected": "WITH totals AS (\n  SELECT c.id, c.name, COALESCE(SUM(e.amount) FILTER (WHERE e.paid), 0) AS paid_total\n  FROM categories c\n  LEFT JOIN expenses e ON e.category_id = c.id\n  GROUP BY c.id, c.name\n), overall AS (\n  SELECT AVG(paid_total) AS avg_paid_total FROM totals\n)\nSELECT t.id, t.name, t.paid_total\nFROM totals AS t, overall AS o\nWHERE t.paid_total > o.avg_paid_total\nORDER BY t.paid_total DESC, t.name ASC"
+        },
+        {
+          "setup": "CREATE TABLE categories (id integer PRIMARY KEY, name text NOT NULL); CREATE TABLE expenses (id integer PRIMARY KEY, category_id integer NOT NULL REFERENCES categories(id), amount integer NOT NULL, paid boolean NOT NULL); INSERT INTO categories VALUES (1,'Alpha'),(2,'Beta'); INSERT INTO expenses VALUES (1,1,100,true),(2,2,60,true),(3,2,40,true);",
+          "expected": "WITH totals AS (\n  SELECT c.id, c.name, COALESCE(SUM(e.amount) FILTER (WHERE e.paid), 0) AS paid_total\n  FROM categories c\n  LEFT JOIN expenses e ON e.category_id = c.id\n  GROUP BY c.id, c.name\n), overall AS (\n  SELECT AVG(paid_total) AS avg_paid_total FROM totals\n)\nSELECT t.id, t.name, t.paid_total\nFROM totals AS t, overall AS o\nWHERE t.paid_total > o.avg_paid_total\nORDER BY t.paid_total DESC, t.name ASC"
+        },
+        {
+          "setup": "CREATE TABLE categories (id integer PRIMARY KEY, name text NOT NULL); CREATE TABLE expenses (id integer PRIMARY KEY, category_id integer NOT NULL REFERENCES categories(id), amount integer NOT NULL, paid boolean NOT NULL); INSERT INTO categories VALUES (1,'Main'),(2,'Small'),(3,'Tiny'); INSERT INTO expenses VALUES (1,1,100,true),(2,1,10000,false),(3,2,50,true),(4,3,50,true);",
+          "expected": "WITH totals AS (\n  SELECT c.id, c.name, COALESCE(SUM(e.amount) FILTER (WHERE e.paid), 0) AS paid_total\n  FROM categories c\n  LEFT JOIN expenses e ON e.category_id = c.id\n  GROUP BY c.id, c.name\n), overall AS (\n  SELECT AVG(paid_total) AS avg_paid_total FROM totals\n)\nSELECT t.id, t.name, t.paid_total\nFROM totals AS t, overall AS o\nWHERE t.paid_total > o.avg_paid_total\nORDER BY t.paid_total DESC, t.name ASC"
+        }
+      ]
     }
   ]
 }

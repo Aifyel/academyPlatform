@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {validDate,validatePlan} from '../server/daily-plans.js';
-const catalog={lessons:[{id:'a',exercise:{id:'x'}},{id:'b'}]};
+const catalog={lessons:[{id:'a',exercises:[{id:'x'}]},{id:'b'}]};
 const item={id:'practice-a',kind:'practice',lesson:'a',minutes:15,done:false};
 test('calendar dates, valid budgets and allowed lessons are enforced',()=>{
  assert.equal(validDate('2024-02-29'),true);assert.equal(validDate('2026-02-29'),false);assert.equal(validDate('2026-13-01'),false);

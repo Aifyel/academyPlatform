@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "id": "ttl-cache",
+  "tests": [
+    "TestAcademyCacheBasics",
+    "TestAcademyCacheExpiryBoundary",
+    "TestAcademyCacheLRUEviction",
+    "TestAcademyCacheExpiredBeforeEviction",
+    "TestAcademyCacheLenCountsLiveOnly",
+    "TestAcademyCacheConcurrentAccess"
+  ]
+}

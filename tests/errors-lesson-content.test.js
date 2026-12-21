@@ -20,7 +20,7 @@ test('new errors lesson exposes no answers and persists quiz and exercise draft 
  try{const published=(await(await request('/api/catalog')).json()).lessons.find(l=>l.id==='errors');assert.equal(lessonExercises(published)[0].solution,undefined);assert.ok(published.quiz.questions.every(q=>!('answer' in q)&&!('explanation' in q)));
  const answers=lesson.quiz.questions.map(q=>({id:q.id,answer:q.answer}));let response=await request('/api/lessons/errors/quiz','POST',{revision:lesson.quiz.revision,answers});assert.equal(response.status,200);assert.equal((await response.json()).passed,true);
  response=await request('/api/drafts/wrap-store-error','PUT',{code:'package solution',version:0});assert.equal(response.status,200);
- const backup=await(await request('/api/backup')).json();assert.ok(backup.data.lesson_quiz_passes.some(p=>p.lesson==='errors'));assert.ok(backup.data.drafts.some(d=>lessonExercises(d)[0]==='wrap-store-error'));assert.equal((await request('/api/backup/import','POST',backup)).status,200);
- const state=await(await request('/api/state')).json();assert.equal(state.progress.find(p=>p.lesson==='errors').quiz_passed,1);assert.equal(state.drafts.find(d=>lessonExercises(d)[0]==='wrap-store-error').code,'package solution');
+ const backup=await(await request('/api/backup')).json();assert.ok(backup.data.lesson_quiz_passes.some(p=>p.lesson==='errors'));assert.ok(backup.data.drafts.some(d=>d.exercise==='wrap-store-error'));assert.equal((await request('/api/backup/import','POST',backup)).status,200);
+ const state=await(await request('/api/state')).json();assert.equal(state.progress.find(p=>p.lesson==='errors').quiz_passed,1);assert.equal(state.drafts.find(d=>d.exercise==='wrap-store-error').code,'package solution');
  }finally{await new Promise(r=>app.server.close(r));await app.closeLabs();app.db.close()}
 });
