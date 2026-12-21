@@ -57,3 +57,15 @@ test('pagination quiz answers are hidden and progress survives a backup import',
   assert.equal((await(await req('/api/state')).json()).progress.find(p=>p.lesson===lesson.id).quiz_passed,1);
  }finally{await new Promise(r=>app.server.close(r));await app.closeLabs();app.db.close()}
 });
+
+test('published composite cursor continues after an equal timestamp without skips or repeats',async()=>{
+ const composite=lesson.content.blocks.find(b=>b.type==='code'&&b.language==='sql'&&b.text.includes('(created_at, id) >'));assert.ok(composite);
+ const db=new PGlite();try{
+  await db.exec(`CREATE TABLE tasks (id bigint PRIMARY KEY, tenant_id bigint NOT NULL, title text NOT NULL, created_at timestamptz NOT NULL);
+   INSERT INTO tasks VALUES (1,1,'a','2026-01-01T10:00:00Z'),(2,1,'b','2026-01-01T10:00:00Z'),(3,1,'c','2026-01-01T10:00:00Z'),(4,1,'d','2026-01-01T11:00:00Z'),(5,2,'other tenant','2026-01-01T09:00:00Z'),(6,1,'earlier high id','2026-01-01T09:00:00Z')`);
+  const ids=r=>r.rows.map(x=>Number(x.id));
+  assert.deepEqual(ids(await db.query(composite.text,[1,'1970-01-01T00:00:00Z',0,3])),[6,1,2]);
+  assert.deepEqual(ids(await db.query(composite.text,[1,'2026-01-01T10:00:00Z',2,3])),[3,4]);
+  assert.deepEqual(ids(await db.query(composite.text,[1,'2026-01-01T11:00:00Z',4,3])),[]);
+ }finally{await db.close()}
+});
