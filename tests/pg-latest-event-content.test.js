@@ -10,6 +10,7 @@ const tasks=JSON.parse(readFileSync(new URL('../content/sql-assignments.json',im
 const lesson=catalog.lessons.find(l=>l.id==='pg-latest-per-group');
 const task=tasks.assignments.find(a=>a.id==='sql-latest-task-event');
 const example=lesson.content.blocks.find(b=>b.type==='code'&&b.language==='sql').text;
+const distinctOn=lesson.content.blocks.filter(b=>b.type==='code'&&b.language==='sql').map(b=>b.text)[1];assert.ok(distinctOn);
 const alternative=`SELECT t.id, t.title, x.id AS event_id, x.status
 FROM tasks t LEFT JOIN LATERAL (
  SELECT id, status FROM task_events e WHERE e.task_id=t.id
@@ -34,7 +35,7 @@ test('window and lateral solutions match known data and reject common mistakes i
   for(const [i,fixture] of task.cases.entries()){
    await db.exec('BEGIN');try{
     await db.exec(fixture.setup);const expected=shape(await db.query(fixture.expected));
-    assert.deepEqual(shape(await db.query(alternative)),expected);assert.deepEqual(shape(await db.query(example)),expected);
+    assert.deepEqual(shape(await db.query(alternative)),expected);assert.deepEqual(shape(await db.query(example)),expected);assert.deepEqual(shape(await db.query(distinctOn)),expected);
     if(i===0)assert.deepEqual(expected.rows,[{id:1,title:'Alpha',event_id:3,status:'reopened'},{id:2,title:'Beta',event_id:9,status:'new'},{id:3,title:'No events',event_id:null,status:null},{id:4,title:'Alpha',event_id:20,status:'open'}]);
     if(i===1)assert.deepEqual(expected.rows,[]);
     for(const [name,query] of Object.entries(wrong))if(JSON.stringify(shape(await db.query(query)))!==JSON.stringify(expected))caught.add(name);
