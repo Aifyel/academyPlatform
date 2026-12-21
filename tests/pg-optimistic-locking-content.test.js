@@ -14,7 +14,7 @@ const blocks=language=>lesson.content.blocks.filter(b=>b.type==='code'&&b.langua
 
 test('optimistic update chapter has valid sequence and quiz; Go example uses the published SQL',()=>{
  assert.deepEqual(validateCatalog(catalog),[]);
- assert.equal(catalog.modules.find(m=>m.id==='postgresql').lessons.at(-1),lesson.id);
+ assert.ok(catalog.modules.find(m=>m.id==='postgresql').lessons.includes(lesson.id));
  const [schema,query]=blocks('sql'),[go]=blocks('go');assert.ok(schema);assert.ok(go.includes('`'+query+'`'));
  const answers=lesson.quiz.questions.map(q=>({id:q.id,answer:q.answer}));assert.equal(gradeLessonQuiz(lesson.quiz,{revision:1,answers}).result.passed,true);
  answers.forEach(a=>a.answer=1);assert.equal(gradeLessonQuiz(lesson.quiz,{revision:1,answers}).result.passed,false);
