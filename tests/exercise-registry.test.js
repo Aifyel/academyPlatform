@@ -10,7 +10,7 @@ import {loadExercise,validateExerciseRegistry} from '../server/exercise-registry
 import {createDockerRunner as realCreateDockerRunner} from '../server/runner.js';
 function fixture(){
  const root=mkdtempSync(join(tmpdir(),'academy-registry-'));const dir=join(root,'second');mkdirSync(dir);
- const catalog={lessons:[{id:'second-lesson',exercise:{id:'second'}}]};
+ const catalog={lessons:[{id:'second-lesson',exercises:[{id:'second'}]}]};
  const manifest={version:1,id:'second',openTests:['TestOpen'],hiddenTests:['TestHidden']};
  const write=()=>writeFileSync(join(dir,'manifest.json'),JSON.stringify(manifest));write();
  writeFileSync(join(dir,'open_test.go'),'package solution\nfunc TestOpen(t *testing.T) {}\n');writeFileSync(join(dir,'hidden_test.go'),'package solution\nfunc TestHidden(t *testing.T) {}\n');

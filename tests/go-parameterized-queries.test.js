@@ -84,10 +84,10 @@ test('new lesson exposes no answers and persists quiz and exercise draft through
   await req('/api/drafts/build-name-query','PUT',{code:'package solution',version:0});
   const backup=await req('/api/backup');
   assert.ok(backup.data.lesson_quiz_passes.some(p=>p.lesson===lesson.id));
-  assert.ok(backup.data.drafts.some(d=>lessonExercises(d)[0]==='build-name-query'));
+  assert.ok(backup.data.drafts.some(d=>d.exercise==='build-name-query'));
   await req('/api/backup/import','POST',backup);
   const state=await req('/api/state');
   assert.equal(state.progress.find(p=>p.lesson===lesson.id).quiz_passed,1);
-  assert.equal(state.drafts.find(d=>lessonExercises(d)[0]==='build-name-query').code,'package solution');
+  assert.equal(state.drafts.find(d=>d.exercise==='build-name-query').code,'package solution');
  }finally{await new Promise(r=>app.server.close(r));await app.closeLabs();app.db.close()}
 });
