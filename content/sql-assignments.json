@@ -110,6 +110,28 @@
           "expected": "WITH totals AS (\n  SELECT c.id, c.name, COALESCE(SUM(e.amount) FILTER (WHERE e.paid), 0) AS paid_total\n  FROM categories c\n  LEFT JOIN expenses e ON e.category_id = c.id\n  GROUP BY c.id, c.name\n), overall AS (\n  SELECT AVG(paid_total) AS avg_paid_total FROM totals\n)\nSELECT t.id, t.name, t.paid_total\nFROM totals AS t, overall AS o\nWHERE t.paid_total > o.avg_paid_total\nORDER BY t.paid_total DESC, t.name ASC"
         }
       ]
+    },
+    {
+      "id": "sql-project-no-open-tasks",
+      "title": "Проекты без открытых задач",
+      "description": "Таблицы projects(id integer PRIMARY KEY, name text NOT NULL) и tasks(id integer PRIMARY KEY, project_id integer NOT NULL REFERENCES projects(id), status text NOT NULL). Верните id и name только тех проектов, у которых нет задач со status = 'open': проект без задач и проект только с выполненными задачами должны войти в результат, проект хотя бы с одной открытой задачей — не должен. Порядок: id по возрастанию. Выведите именно эти имена столбцов. Данные подставляются отдельно для каждого набора.",
+      "starter": "SELECT p.id, p.name\nFROM projects AS p;",
+      "ordered": true,
+      "checkColumns": true,
+      "cases": [
+        {
+          "setup": "CREATE TABLE projects (id integer PRIMARY KEY, name text NOT NULL); CREATE TABLE tasks (id integer PRIMARY KEY, project_id integer NOT NULL REFERENCES projects(id), status text NOT NULL); INSERT INTO projects VALUES (1,'One'),(2,'Two'),(3,'Three'); INSERT INTO tasks VALUES (1,1,'open'),(2,1,'done'),(3,2,'done');",
+          "expected": "SELECT p.id, p.name\nFROM projects AS p\nWHERE NOT EXISTS (\n  SELECT 1 FROM tasks AS t\n  WHERE t.project_id = p.id AND t.status = 'open'\n)\nORDER BY p.id ASC"
+        },
+        {
+          "setup": "CREATE TABLE projects (id integer PRIMARY KEY, name text NOT NULL); CREATE TABLE tasks (id integer PRIMARY KEY, project_id integer NOT NULL REFERENCES projects(id), status text NOT NULL); INSERT INTO projects VALUES (5,'Second inserted'),(4,'No tasks');",
+          "expected": "SELECT p.id, p.name\nFROM projects AS p\nWHERE NOT EXISTS (\n  SELECT 1 FROM tasks AS t\n  WHERE t.project_id = p.id AND t.status = 'open'\n)\nORDER BY p.id ASC"
+        },
+        {
+          "setup": "CREATE TABLE projects (id integer PRIMARY KEY, name text NOT NULL); CREATE TABLE tasks (id integer PRIMARY KEY, project_id integer NOT NULL REFERENCES projects(id), status text NOT NULL); INSERT INTO projects VALUES (8,'Eight'),(2,'Two'); INSERT INTO tasks VALUES (10,8,'open'),(11,2,'open'),(12,2,'done');",
+          "expected": "SELECT p.id, p.name\nFROM projects AS p\nWHERE NOT EXISTS (\n  SELECT 1 FROM tasks AS t\n  WHERE t.project_id = p.id AND t.status = 'open'\n)\nORDER BY p.id ASC"
+        }
+      ]
     }
   ]
 }
