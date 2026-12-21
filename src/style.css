@@ -26,3 +26,7 @@ fieldset{min-width:0}
 code{overflow-wrap:anywhere}
 textarea{max-width:100%}
 .editor-panel{min-width:0}
+.sidebar>*{flex-shrink:0}
+.module-chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 18px}
+.module-group{scroll-margin-top:84px}
+@media(max-height:900px){.brand{padding-bottom:16px}.nav-item{padding:8px 12px;margin:1px 0}.sidebar-section{padding-top:16px}.sidebar-tip{display:none}}
