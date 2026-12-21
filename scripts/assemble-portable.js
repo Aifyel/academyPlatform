@@ -50,7 +50,7 @@ export async function assemblePortable({output,source=SOURCE,runtime=process.exe
  if(existsSync(actual))throw Error('Выходной каталог уже существует; перезапись запрещена.');
  const node=realpathSync(runtime);if(!statSync(node).isFile())throw Error('Исполняемый файл Node.js недоступен.');
  if(!Buffer.isBuffer(license)||license.length<1000||license.length>400000)throw Error('Нужна лицензия Node.js для используемой версии.');
- const fixed=['server','shared','content','dist','package.json','package-lock.json','README.md','APPLICATION_AUDIT.md','RUNNER.md','INSTALL.md','PORTABLE.md','UPDATE.md','START.md','Start-Academy.cmd','Update-Academy.cmd','Install-Academy.cmd'];
+ const fixed=['server','shared','content','dist','package.json','package-lock.json','README.md','RUNNER.md','INSTALL.md','PORTABLE.md','UPDATE.md','START.md','Start-Academy.cmd','Update-Academy.cmd','Install-Academy.cmd'];
  for(const item of fixed)checkNoLinks(join(root,item));checkNoLinks(join(root,'src','designMath.js'));for(const item of ['Start-Academy.ps1','check-installation.js','verify-server-process.js','Check-Portable.cmd','update-portable.js','Install-Academy.ps1'])checkNoLinks(join(root,'scripts',item));
  mkdirSync(actual);const marker=join(actual,'BUILD_INCOMPLETE.txt');writeFileSync(marker,'Сборка не завершена. Не запускайте файлы этого каталога.\n');const stage=join(actual,'.working');mkdirSync(stage);
  for(const item of fixed)cpSync(join(root,item),join(stage,item),{recursive:true,errorOnExist:true,force:false});
