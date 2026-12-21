@@ -73,3 +73,18 @@ test('new quizzes hide answers and retain passed progress through backup',async(
   for(const id of ids)assert.equal(state.progress.find(p=>p.lesson===id).quiz_passed,1);
  }finally{await new Promise(r=>app.server.close(r));await app.closeLabs();app.db.close()}
 });
+
+test('published authentication example trusts only the verified subject in context',{skip:!process.env.ACADEMY_TEST_GO,timeout:120000},()=>{
+ const root=mkdtempSync(join(tmpdir(),'academy-authn-content-'));
+ try{
+  writeFileSync(join(root,'go.mod'),'module example.test/authn\n\ngo 1.26\n');
+  const source=lessons[0].content.blocks.find(b=>b.type==='code'&&b.language==='go').text;
+  const file=join(root,'main.go');writeFileSync(file,source);
+  const run=()=>spawnSync(process.env.ACADEMY_TEST_GO,['run','main.go'],{cwd:root,encoding:'utf8',timeout:90000,env:{...process.env,GOWORK:'off',GOPROXY:'off',GOTOOLCHAIN:'local'}});
+  let result=run();assert.equal(result.status,0,`${result.error||''}\n${result.stdout}\n${result.stderr}`);
+  assert.match(result.stdout,/wrapped: 200 profile of alice/);assert.match(result.stdout,/unwrapped: 401 unauthorized/);
+  const broken=source.replace('return subject, ok && subject != ""','return subject, ok || subject == ""');
+  assert.notEqual(broken,source);writeFileSync(file,broken);result=run();
+  assert.equal(result.status,1,`${result.error||''}\n${result.stdout}\n${result.stderr}`);assert.match(result.stdout+result.stderr,/unwrapped request: got 200, want 401/);
+ }finally{rmSync(root,{recursive:true,force:true})}
+});

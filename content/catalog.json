@@ -9421,6 +9421,20 @@
             "text": "SELECT id, title\nFROM tasks\nWHERE status = 'open' AND priority IS NOT NULL\nORDER BY priority DESC, id ASC\nLIMIT 10;"
           },
           {
+            "type": "paragraph",
+            "parts": [
+              {
+                "type": "text",
+                "text": "LIMIT и OFFSET вырезают страницу из уже упорядоченного результата: OFFSET пропускает первые строки, LIMIT ограничивает число возвращённых. Страница имеет смысл только при стабильном порядке — если ORDER BY не определяет позицию каждой строки однозначно, одна и та же строка может попасть на две страницы или ни на одну. Поэтому перед LIMIT и OFFSET нужен порядок, в котором участвуют столбцы, различающие строки, например приоритет и уникальный id:"
+              }
+            ]
+          },
+          {
+            "type": "code",
+            "language": "sql",
+            "text": "SELECT id, title, priority\nFROM tasks\nWHERE status = 'open' AND priority IS NOT NULL\nORDER BY priority DESC, id ASC\nLIMIT 2 OFFSET 1;"
+          },
+          {
             "type": "heading",
             "level": 2,
             "text": "Задание"
@@ -9518,7 +9532,7 @@
       ],
       "theory": "Первичный или уникальный ключ идентифицирует строку по ограничениям схемы; внешний ключ может требовать соответствия значения в связанной таблице. Ограничения помогают поддерживать целостность, но не заменяют проверку доступа в приложении. Связь один-ко-многим означает, что соединение может вернуть несколько строк для одной исходной записи.",
       "example": "INNER JOIN возвращает совпавшие пары. LEFT JOIN сохраняет каждую строку слева хотя бы один раз; при отсутствии совпадения столбцы правой стороны равны NULL. При нескольких совпадениях слева строка повторяется, поэтому количество строк результата не обязательно равно количеству исходных объектов.",
-      "backend": "В разделе «SQL-задания» откройте «Проекты и открытые задачи». Нужно сохранить проекты без открытых задач, правильно посчитать строки справа и отсортировать результат. Задание проверяет запросы на нескольких наборах, но не доказывает корректность на всех данных.",
+      "backend": "В разделе «SQL-задания» откройте «Проекты и открытые задачи». Нужно сохранить проекты без открытых задач, правильно посчитать строки справа и отсортировать результат. Задание проверяет запросы на нескольких наборах, но не доказывает корректность на всех данных. В SQL-заданиях связку дополняет «Проекты без открытых задач» с проверкой отсутствия через NOT EXISTS.",
       "mistake": "Сначала определите контракт запроса и проверьте пограничные случаи и конкурентность.",
       "question": {
         "prompt": "Что делает LEFT JOIN без совпадения справа?",
@@ -9607,6 +9621,20 @@
             "type": "code",
             "language": "sql",
             "text": "SELECT p.id, p.name, t.id AS task_id\nFROM projects AS p\nLEFT JOIN tasks AS t\n  ON t.project_id = p.id AND t.status = 'open'\nORDER BY p.id, t.id;"
+          },
+          {
+            "type": "paragraph",
+            "parts": [
+              {
+                "type": "text",
+                "text": "NOT EXISTS выражает проверку отсутствия: подзапрос ищет хотя бы одну подходящую строку, и внешняя строка сохраняется, только если такой строки нет. Условие внутри подзапроса определяет, что именно должно отсутствовать: здесь — открытая задача. Без условия t.status = 'open' запрос вместо этого искал бы любую задачу, и проект только с выполненными задачами ошибочно исчез бы из результата:"
+              }
+            ]
+          },
+          {
+            "type": "code",
+            "language": "sql",
+            "text": "SELECT p.id, p.name\nFROM projects AS p\nWHERE NOT EXISTS (\n    SELECT 1 FROM tasks AS t\n    WHERE t.project_id = p.id AND t.status = 'open'\n)\nORDER BY p.id ASC;"
           },
           {
             "type": "heading",
@@ -9795,6 +9823,20 @@
             "type": "code",
             "language": "sql",
             "text": "SELECT category_id, COUNT(*) AS entries, SUM(amount) AS total\nFROM expenses\nWHERE paid = true\nGROUP BY category_id\nORDER BY category_id;"
+          },
+          {
+            "type": "paragraph",
+            "parts": [
+              {
+                "type": "text",
+                "text": "HAVING отбирает уже сформированные группы: условие применяется после GROUP BY и может использовать агрегаты. Категория без оплаченных записей образует группу с нулём и затем отбрасывается условием по сумме. Фильтр WHERE paid = true здесь не эквивалентен: он отбросил бы неоплаченные строки до агрегации, и категория только с такими записями исчезла бы из результата вместо явного нуля:"
+              }
+            ]
+          },
+          {
+            "type": "code",
+            "language": "sql",
+            "text": "SELECT c.name, COALESCE(SUM(e.amount) FILTER (WHERE e.paid), 0) AS paid_total\nFROM categories AS c\nLEFT JOIN expenses AS e ON e.category_id = c.id\nGROUP BY c.id, c.name\nHAVING COALESCE(SUM(e.amount) FILTER (WHERE e.paid), 0) > 15\nORDER BY paid_total DESC, c.name ASC;"
           },
           {
             "type": "heading",
@@ -14000,6 +14042,20 @@
                 "text": "Эта глава описывает границы и не реализует проверку паролей, токенов, CSRF или управление сессиями. Корректность зависит от выбранного протокола, библиотеки, настроек, развёртывания и отдельного аудита. Следующая глава демонстрирует только авторизацию после доверенной аутентификации."
               }
             ]
+          },
+          {
+            "type": "paragraph",
+            "parts": [
+              {
+                "type": "text",
+                "text": "Пример ниже показывает только границу между проверкой и обработчиком: middleware получает уже установленного субъекта — например, результат серверной проверки сессии на границе приложения — и кладёт его в контекст запроса под ключом локального типа, недоступным снаружи. Обработчик не читает личность из заголовков клиента: если middleware не сработала, запрос без субъекта получает 401. Программа проверяет оба пути через httptest:"
+              }
+            ]
+          },
+          {
+            "type": "code",
+            "language": "go",
+            "text": "package main\n\nimport (\n\t\"context\"\n\t\"fmt\"\n\t\"net/http\"\n\t\"net/http/httptest\"\n\t\"os\"\n)\n\n// subjectKey — тип ключа контекста только для этого пакета: чужой код не\n// сможет подменить значение, не зная тип.\ntype subjectKey struct{}\n\n// withSubject кладёт уже проверенного субъекта в контекст запроса.\n// Проверка пароля, токена или серверной сессии здесь не выполняется:\n// аргумент subject — результат такой проверки на границе, а не данные,\n// присланные клиентом.\nfunc withSubject(subject string) func(http.Handler) http.Handler {\n\treturn func(next http.Handler) http.Handler {\n\t\treturn http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {\n\t\t\tctx := context.WithValue(r.Context(), subjectKey{}, subject)\n\t\t\tnext.ServeHTTP(w, r.WithContext(ctx))\n\t\t})\n\t}\n}\n\nfunc subjectFromContext(ctx context.Context) (string, bool) {\n\tsubject, ok := ctx.Value(subjectKey{}).(string)\n\treturn subject, ok && subject != \"\"\n}\n\nfunc profileHandler(w http.ResponseWriter, r *http.Request) {\n\tsubject, ok := subjectFromContext(r.Context())\n\tif !ok {\n\t\thttp.Error(w, \"unauthorized\", http.StatusUnauthorized)\n\t\treturn\n\t}\n\tfmt.Fprintf(w, \"profile of %s\\n\", subject)\n}\n\nfunc fail(format string, args ...any) {\n\tfmt.Fprintf(os.Stderr, format+\"\\n\", args...)\n\tos.Exit(1)\n}\n\nfunc main() {\n\thandler := withSubject(\"alice\")(http.HandlerFunc(profileHandler))\n\n\twrapped := httptest.NewRecorder()\n\thandler.ServeHTTP(wrapped, httptest.NewRequest(http.MethodGet, \"/profile\", nil))\n\tfmt.Printf(\"wrapped: %d %s\", wrapped.Code, wrapped.Body.String())\n\tif wrapped.Code != http.StatusOK || wrapped.Body.String() != \"profile of alice\\n\" {\n\t\tfail(\"wrapped request: got %d %q, want 200 profile of alice\", wrapped.Code, wrapped.Body.String())\n\t}\n\n\tunwrapped := httptest.NewRecorder()\n\tprofileHandler(unwrapped, httptest.NewRequest(http.MethodGet, \"/profile\", nil))\n\tfmt.Printf(\"unwrapped: %d %s\", unwrapped.Code, unwrapped.Body.String())\n\tif unwrapped.Code != http.StatusUnauthorized {\n\t\tfail(\"unwrapped request: got %d, want 401\", unwrapped.Code)\n\t}\n}"
           },
           {
             "type": "list",
