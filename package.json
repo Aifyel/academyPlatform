@@ -1,6 +1,6 @@
 {
   "name": "go-backend-academy",
-  "version": "0.2.0",
+  "version": "2.0.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -11,7 +11,9 @@
     "start": "node server/index.js",
     "validate:content": "node scripts/validate-content.js",
     "verify:installation": "node scripts/check-installation.js",
-    "package:windows": "node scripts/assemble-portable.js"
+    "package:windows": "node scripts/assemble-portable.js",
+    "prepare:go": "node scripts/prepare-go-assets.js",
+    "package:go": "node scripts/assemble-go-portable.js"
   },
   "dependencies": {
     "@codemirror/lang-go": "^6.0.1",

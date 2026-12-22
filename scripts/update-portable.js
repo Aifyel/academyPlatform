@@ -6,7 +6,7 @@
 // records the caller's statement that the program is stopped; it is not
 // proof of stopping.
 import {spawnSync} from 'node:child_process';
-import {existsSync} from 'node:fs';
+import {existsSync,readFileSync} from 'node:fs';
 import {dirname,join,resolve} from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 const scriptDir=dirname(fileURLToPath(import.meta.url));
@@ -35,6 +35,8 @@ async function loadUpdater(installDir){
 }
 function verifyProgram(dir){
  const runtime=join(dir,'runtime','node.exe');
+ // Go delivery: runtime/node.exe is academy.exe and self-verifies via --check.
+ try{const manifest=JSON.parse(readFileSync(join(dir,'portable.json'),'utf8'));if(manifest.engine==='go'){const r=spawnSync(runtime,['--check'],{cwd:dir,stdio:'inherit',windowsHide:true,timeout:240000});if(r.error||r.status!==0)throw Error('Проверка новой версии не пройдена.');return}}catch(e){if(e.message==='Проверка новой версии не пройдена.')throw e}
  const checkScript=join(scriptDir,'check-installation.js');
  const r=spawnSync(runtime,[checkScript,'--full','--root',dir],{cwd:dir,stdio:'inherit',windowsHide:true,timeout:240000});
  if(r.error||r.status!==0)throw Error('Проверка новой версии не пройдена.');

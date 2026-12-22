@@ -165,11 +165,14 @@ try {
   if (-not (Test-Path -LiteralPath $manifestPath -PathType Leaf)) { throw 'В поставке отсутствует portable.json.' }
   $manifest = Get-Content -LiteralPath $manifestPath -Raw -Encoding UTF8 | ConvertFrom-Json
   if ($manifest.format -ne 'go-backend-academy-portable') { throw 'Некорректный portable.json поставки.' }
+  $engine = if ($manifest.engine -eq 'go') { 'go' } else { 'node' }
   $bundledNode = Join-Path $staging 'runtime\node.exe'
-  if (-not (Test-Path -LiteralPath $bundledNode -PathType Leaf)) { throw 'В поставке отсутствует встроенный Node.js (runtime\node.exe).' }
+  if (-not (Test-Path -LiteralPath $bundledNode -PathType Leaf)) { throw 'В поставке отсутствует встроенный runtime (runtime\node.exe).' }
   $actualHash = (Get-FileHash -LiteralPath $bundledNode -Algorithm SHA256).Hash.ToLowerInvariant()
-  if ($actualHash -ne ([string]$manifest.nodeSha256).ToLowerInvariant()) {
-    throw 'Встроенный Node.js не совпадает с portable.json. Комплект повреждён или подменён; установка отменена.'
+  $expectedHash = if ($engine -eq 'go') { [string]$manifest.binarySha256 } else { [string]$manifest.nodeSha256 }
+  $engineLabel = if ($engine -eq 'go') { 'Встроенный backend (academy.exe)' } else { 'Встроенный Node.js' }
+  if ($actualHash -ne $expectedHash.ToLowerInvariant()) {
+    throw "$engineLabel не совпадает с portable.json. Комплект повреждён или подменён; установка отменена."
   }
 
   if (-not $SkipCheck) {
@@ -177,7 +180,12 @@ try {
     $checkScript = Join-Path $PSScriptRoot 'check-installation.js'
     if (-not (Test-Path -LiteralPath $checkScript -PathType Leaf)) { $checkScript = Join-Path $staging 'scripts\check-installation.js' }
     if (-not (Test-Path -LiteralPath $checkScript -PathType Leaf)) { throw 'В поставке отсутствует check-installation.js рядом с установщиком. Установка отменена, целевой каталог не создан.' }
-    $check = Start-Process -FilePath $bundledNode -ArgumentList @($checkScript, '--full', '--root', $staging) -WorkingDirectory $staging -NoNewWindow -Wait -PassThru
+    if ($engine -eq 'go') {
+      # Go-сборка проверяет себя сама собственным --check: Node.js на целевой машине не нужен.
+      $check = Start-Process -FilePath $bundledNode -ArgumentList '--check' -WorkingDirectory $staging -NoNewWindow -Wait -PassThru
+    } else {
+      $check = Start-Process -FilePath $bundledNode -ArgumentList @($checkScript, '--full', '--root', $staging) -WorkingDirectory $staging -NoNewWindow -Wait -PassThru
+    }
     if ($check.ExitCode -ne 0) { throw 'Локальная проверка программы не пройдена. Установка отменена, целевой каталог не создан.' }
   }
 

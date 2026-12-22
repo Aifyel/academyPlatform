@@ -4,7 +4,7 @@
 // in the installer folder next to a sibling program/ folder, that sibling is
 // checked. An explicit --root <program> always wins (the installer uses it
 // for the staged program before anything reaches its destination).
-import {existsSync,mkdtempSync,rmSync} from 'node:fs';
+import {existsSync,mkdtempSync,readFileSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
@@ -19,7 +19,26 @@ function programRoot(){
  }
  const scriptDir=fileURLToPath(new URL('.',import.meta.url));
  const packedProgram=resolve(join(scriptDir,'..','program'));
- return existsSync(join(packedProgram,'server','app.js'))?packedProgram:resolve(join(scriptDir,'..'));
+ return (existsSync(join(packedProgram,'server','app.js'))||existsSync(join(packedProgram,'portable.json')))?packedProgram:resolve(join(scriptDir,'..'));
+}
+// Go delivery (v2): runtime/node.exe is the single academy.exe carrying the
+// UI and data layer itself; it self-verifies against a disposable data
+// directory via --check, without any Node.js runtime on the machine.
+{
+ const root=programRoot();
+ const manifestPath=join(root,'portable.json');
+ if(existsSync(manifestPath)){
+  let manifest=null;try{manifest=JSON.parse(readFileSync(manifestPath,'utf8'))}catch{}
+  if(manifest?.engine==='go'){
+   const exe=join(root,'runtime','node.exe');
+   if(!existsSync(exe)){console.error('Проверка установки не пройдена: отсутствует встроенный backend (runtime/node.exe).');process.exit(1)}
+   const {spawnSync}=await import('node:child_process');
+   const r=spawnSync(exe,['--check'],{cwd:root,stdio:'inherit',windowsHide:true,timeout:240000});
+   if(r.error||r.status!==0){console.error('Проверка установки не пройдена.');process.exit(1)}
+   console.log('Проверка Go-сборки пройдена во временном каталоге. Docker, Go toolchain пользователя и браузер этой проверкой не подтверждаются.');
+   process.exit(0);
+  }
+ }
 }
 const dir=mkdtempSync(join(tmpdir(),'academy-install-check-'));let app;
 try{
