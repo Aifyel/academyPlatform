@@ -176,10 +176,29 @@ type localGoRunner struct {
 	closed   bool
 	cached   *goInfo
 	goModVer string
+	// cacheDir holds the persistent Go build/module cache (under the data
+	// directory). A fresh GOCACHE per run forced the toolchain to rebuild
+	// the standard library on every execution (several seconds even for
+	// hello-world); reusing it makes repeat runs link-only.
+	cacheDir string
 }
 
-func newLocalGoRunner(ct *content, enabled bool) *localGoRunner {
-	return &localGoRunner{enabled: enabled, ct: ct}
+func newLocalGoRunner(ct *content, enabled bool, cacheDir string) *localGoRunner {
+	return &localGoRunner{enabled: enabled, ct: ct, cacheDir: cacheDir}
+}
+
+// cacheSubdirs returns GOPATH/GOCACHE roots. With a persistent cacheDir they
+// live under it (created on demand); otherwise they fall back to the
+// per-run temporary directory.
+func (r *localGoRunner) cacheSubdirs(dir string) (gopath, gocache string) {
+	if r.cacheDir != "" {
+		gopath = filepath.Join(r.cacheDir, "gopath")
+		gocache = filepath.Join(r.cacheDir, "gocache")
+		if os.MkdirAll(gopath, 0o755) == nil && os.MkdirAll(gocache, 0o755) == nil {
+			return gopath, gocache
+		}
+	}
+	return filepath.Join(dir, ".gopath"), filepath.Join(dir, ".gocache")
 }
 
 func (r *localGoRunner) resolveGo() *goInfo {
@@ -257,7 +276,7 @@ func (r *localGoRunner) Status() map[string]any {
 func (r *localGoRunner) PrepareImage() map[string]any { return r.Status() }
 func (r *localGoRunner) RetryCleanup() map[string]any { return r.Status() }
 
-func goEnv(dir string, extra map[string]string) []string {
+func goEnv(dir, gopath, gocache string, extra map[string]string) []string {
 	env := map[string]string{}
 	for _, kv := range os.Environ() {
 		if i := strings.Index(kv, "="); i >= 0 {
@@ -265,9 +284,9 @@ func goEnv(dir string, extra map[string]string) []string {
 		}
 	}
 	env["HOME"] = dir
-	env["GOPATH"] = filepath.Join(dir, ".gopath")
-	env["GOCACHE"] = filepath.Join(dir, ".gocache")
-	env["GOMODCACHE"] = filepath.Join(dir, ".gomodcache")
+	env["GOPATH"] = gopath
+	env["GOCACHE"] = gocache
+	env["GOMODCACHE"] = filepath.Join(gopath, "pkg", "mod")
 	env["GOPROXY"] = "off"
 	env["GOSUMDB"] = "off"
 	env["GOTOOLCHAIN"] = "local"
@@ -482,7 +501,8 @@ func (r *localGoRunner) Run(ctx context.Context, exercise, code, mode string, st
 			_ = os.WriteFile(filepath.Join(dir, "hidden_test.go"), []byte(spec.hidden), 0o644)
 		}
 	}
-	env := goEnv(dir, nil)
+	gopath, gocache := r.cacheSubdirs(dir)
+	env := goEnv(dir, gopath, gocache, nil)
 	if playground && mode == "format" {
 		res := runCommand(ctx, info.gofmtPath, []string{filepath.Join(dir, "main.go")}, runOpts{timeout: runnerTimeout, maxOutput: maxRunnerOutput, env: env, cwd: dir})
 		if res.cancelled || ctx.Err() != nil {
@@ -634,7 +654,8 @@ func (r *localGoRunner) RunProject(ctx context.Context, files []map[string]any, 
 		u := &url.URL{Scheme: "file", Path: filepath.ToSlash(proxyRoot)}
 		extra["GOPROXY"] = u.String()
 	}
-	env := goEnv(dir, extra)
+	gopath, gocache := r.cacheSubdirs(dir)
+	env := goEnv(dir, gopath, gocache, extra)
 	opts := runOpts{timeout: runnerTimeout, maxOutput: maxRunnerOutput, env: env, cwd: dir}
 	if mode == "run" {
 		target := runTarget

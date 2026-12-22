@@ -62,7 +62,11 @@ func newApp(dbPath, dataDir string, ct *content, healthIdentity string, onShutdo
 		a.firstSetupPath = filepath.Join(dataDir, "academy-setup.json")
 	}
 	enabled := os.Getenv("ACADEMY_DISABLE_GO_RUNNER") != "1" && os.Getenv("ACADEMY_DISABLE_DOCKER_RUNNER") != "1"
-	a.runner = newLocalGoRunner(ct, enabled)
+	cacheDir := ""
+	if dataDir != "" {
+		cacheDir = filepath.Join(dataDir, "runner-cache")
+	}
+	a.runner = newLocalGoRunner(ct, enabled, cacheDir)
 	a.pg = newPostgresManager(dataDir)
 	return a, nil
 }
