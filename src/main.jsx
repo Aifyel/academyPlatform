@@ -15,6 +15,10 @@ import Diagnostic from './Diagnostic.jsx';
 import React, {useEffect,useMemo,useRef,useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {LayoutDashboard,BookOpen,Code2,BrainCircuit,Layers3,Bookmark,Settings,Search,ChevronRight,ArrowRight,Clock,CheckCircle2,Flame,Target,CalendarDays,Play,PanelLeftClose,Sun,Moon,Terminal,LockKeyhole,ExternalLink,RotateCcw, Menu, X, CircleHelp, Sparkles, Database, MessagesSquare, Binary} from 'lucide-react';
+// The bundled variable Inter lives in style.css (@font-face over
+// src/assets/fonts/InterVariable.woff2): the UI must not depend on a
+// locally installed Inter — missing glyphs used to fall back per-letter
+// to system fonts with different metrics ("some letters smaller").
 import './style.css';
 import DesignLab from './DesignLab.jsx';
 import DesignCases from './DesignCases.jsx';
