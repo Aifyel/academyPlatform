@@ -57,7 +57,7 @@ function Prepare-AcademyDocker {
   try {
     $docker = Test-AcademyDocker
     if (-not $docker.Available) {
-      Write-Host "Docker сейчас недоступен: $($docker.Reason) Установка продолжается; для чтения материалов Docker не нужен, а Go/PostgreSQL заработают после запуска Docker Desktop."
+      Write-Host "Docker сейчас недоступен: $($docker.Reason) Установка продолжается; для чтения материалов и локального Go Docker не нужен, а PostgreSQL заработает после запуска Docker Desktop."
       return
     }
     Write-Host "Docker доступен: $($docker.Endpoint)"

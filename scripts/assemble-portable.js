@@ -63,7 +63,7 @@ export async function assemblePortable({output,source=SOURCE,runtime=process.exe
  mkdirSync(join(stage,'src'));copyFileSync(join(root,'src','designMath.js'),join(stage,'src','designMath.js'));
  mkdirSync(join(stage,'scripts'));for(const item of ['Start-Academy.ps1','check-installation.js','verify-server-process.js','update-portable.js','Install-Academy.ps1','docker-prepare.ps1'])copyFileSync(join(root,'scripts',item),join(stage,'scripts',item));copyFileSync(join(root,'scripts','Check-Portable.cmd'),join(stage,'Check-Portable.cmd'));
  mkdirSync(join(stage,'runtime'));const bundled=join(stage,'runtime','node.exe');copyFileSync(node,bundled);mkdirSync(join(stage,'licenses','nodejs'),{recursive:true});writeFileSync(join(stage,'licenses','nodejs','LICENSE'),license);
- writeFileSync(join(stage,'portable.json'),JSON.stringify({format:'go-backend-academy-portable',version:1,nodeVersion:version,nodeSha256:await sha256(bundled),runnerImage:'golang:1.26'},null,2)+'\n');
+ writeFileSync(join(stage,'portable.json'),JSON.stringify({format:'go-backend-academy-portable',version:1,nodeVersion:version,nodeSha256:await sha256(bundled)},null,2)+'\n');
  await install(stage);if(!existsSync(join(stage,'node_modules')))throw Error('Production-зависимости отсутствуют.');await verify(stage,bundled);
  const finished=join(actual,'GoBackendAcademy');renameSync(stage,finished);unlinkSync(marker);return finished;
 }

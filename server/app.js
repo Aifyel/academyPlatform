@@ -9,7 +9,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { migrate } from './database.js';
 import { serializeBackup, importBackup } from './backup.js';
-import { createDockerRunner } from './runner.js';
+import { createLocalGoRunner } from './runner.js';
 import { createRunnerJournal } from './runner-journal.js';
 import { createSafetyBackup } from './local-backup.js';
 import { createBackupApiLock } from './backup-api-lock.js';
@@ -91,8 +91,7 @@ export function createApp(dbPath = ':memory:', options = {}) {
     migrate(db);
   } catch (error) { db?.close(); throw error; }
   finally {releaseStartupLock()}
-  let journal;if(!options.runner&&dbPath!==':memory:'){try{journal=createRunnerJournal(join(dirname(dbPath),'go-runner'))}catch{journal={acquire:()=>false,read:()=>{throw Error('Журнал недоступен')},close:()=>{}}}}
-  const runner=options.runner||createDockerRunner({enabled:process.env.ACADEMY_DISABLE_DOCKER_RUNNER!=='1',catalog,projectAssignments,projectAssignmentRoot:options.projectAssignmentRoot,...options.runnerOptions,journal});
+  const runner=options.runner||createLocalGoRunner({enabled:process.env.ACADEMY_DISABLE_GO_RUNNER!=='1'&&process.env.ACADEMY_DISABLE_DOCKER_RUNNER!=='1',catalog,projectAssignments,projectAssignmentRoot:options.projectAssignmentRoot,...options.runnerOptions});
   const lesson = id => catalog.lessons.find(x => x.id === id);
   const hasExercise=id=>catalog.lessons.some(l=>lessonExercises(l).some(e=>e.id===id));
   const now = () => (options.clock?options.clock():new Date()).toISOString();
@@ -704,14 +703,14 @@ export function createApp(dbPath = ':memory:', options = {}) {
       if(req.method==='POST' && path==='/api/runner/cleanup') {
         if(req.headers['x-academy-development-proxy'])return json(res,403,{error:'Очистка через dev-прокси запрещена'});
         if(!req.headers.origin||!/^127\.0\.0\.1:\d+$/.test(req.headers.host||'')||req.headers.origin!==`http://${req.headers.host}`)return json(res,403,{error:'Очистка доступна только через локальный адрес приложения'});
-        if(body?.confirmed!==true)return json(res,400,{error:'Подтвердите повторную очистку Runner'});
+        if(body?.confirmed!==true)return json(res,400,{error:'Подтвердите проверку Runner'});
         return json(res,200,await runner.retryCleanup());
       }
       if(req.method==='POST' && path==='/api/runner/image') {
         if(req.headers['x-academy-development-proxy'])return json(res,403,{error:'Загрузка через dev-прокси запрещена'});
         const origin=req.headers.origin;
         if(!origin || !/^127\.0\.0\.1:\d+$/.test(req.headers.host||'') || origin!==`http://${req.headers.host}`)return json(res,403,{error:'Подготовка Runner доступна только локально'});
-        if(body.confirmed!==true)return json(res,400,{error:'Необходимо подтвердить загрузку образа'});
+        if(body.confirmed!==true)return json(res,400,{error:'Необходимо подтвердить подготовку Runner'});
         return json(res,200,await runner.prepareImage());
       }
       if(req.method==='GET' && path==='/api/runner') {

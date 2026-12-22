@@ -48,15 +48,14 @@ test('installer unpacks the setup archive or copies program files into a subfold
  assert.match(installer,/Test-AcademyDockerContainers/);
 });
 
-test('shared Docker helper mirrors local endpoint rules and prepares both application images',()=>{
- assert.match(dockerHelper,/golang:1\.26/);
+test('shared Docker helper mirrors local endpoint rules and prepares only the PostgreSQL image',()=>{
+ assert.doesNotMatch(dockerHelper,/golang:1\.26/);
  assert.match(dockerHelper,/postgres:17/);
  assert.match(dockerHelper,/context inspect/);
  assert.match(dockerHelper,/DOCKER_HOST.*DOCKER_CONTEXT|DOCKER_HOST -and \$env:DOCKER_CONTEXT/);
  assert.match(dockerHelper,/npipe:\/\//);
  assert.match(dockerHelper,/image inspect/);
  assert.match(dockerHelper,/pull \$image/);
- assert.match(dockerHelper,/run --rm --pull=never --entrypoint true/);
  assert.match(dockerHelper,/run --rm --pull=never --entrypoint postgres \$image --version/);
 });
 

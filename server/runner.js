@@ -2,45 +2,57 @@ import {spawn} from 'node:child_process';
 import {StringDecoder} from 'node:string_decoder';
 import {mkdtemp, writeFile, chmod, rm, mkdir} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
-import {join} from 'node:path';
-import {randomBytes} from 'node:crypto';
+import {join, dirname} from 'node:path';
 import {readFileSync} from 'node:fs';
+import {pathToFileURL} from 'node:url';
 import {loadExercise} from './exercise-registry.js';
 import {validateGoProject,validProjectRunTarget} from '../shared/go-projects.js';
 import {validateModuleProxy} from '../shared/go-module-proxy.js';
 import {validRunnerStdin,validRunnerArgs} from '../shared/runner-input.js';
 import {loadProjectAssignment,defaultAssignments} from './project-assignments.js';
 
-// Only a fixed image may be downloaded after explicit local confirmation.
-const IMAGE = 'golang:1.26';
-const GO_MODULE_VERSION = '1.26';
+// Go code runs with the Go toolchain installed on the user's own machine
+// (resolved from PATH or ACADEMY_GO_BINARY), not in a Docker container.
+// The code being executed is the user's own code from the editor, but it
+// runs without sandboxing: it shares the user's files and network.
 const MAX_OUTPUT=100_000;
+const RUN_TIMEOUT=60_000;
+const BIN_NAME=process.platform==='win32'?'.academy-run-bin.exe':'.academy-run-bin';
 const defaultCatalog=JSON.parse(readFileSync(new URL('../content/catalog.json',import.meta.url),'utf8'));
 
-export function command(program,args,{timeout=5000,maxOutput=MAX_OUTPUT,env=process.env,input,signal}={}) {
+export function command(program,args,{timeout=5000,maxOutput=MAX_OUTPUT,env=process.env,input,signal,cwd}={}) {
  return new Promise(resolve=>{
   let output='',settled=false,timedOut=false,truncated=false,inputError=false,cancelled=false,childError=false;
   if(signal?.aborted)return resolve({code:null,output:'',cancelled:true});
   let child;
-  try { child=spawn(program,args,{stdio:[input===undefined?'ignore':'pipe','pipe','pipe'],windowsHide:true,env}); }
-  catch { return resolve({code:null,output:'Не удалось запустить Docker',failed:true}); }
+  // On POSIX the child becomes a process-group leader so timeouts and
+  // cancellation can stop descendants (e.g. the test binary started by
+  // `go test`, or programs spawned by the user's own code) as well.
+  try { child=spawn(program,args,{stdio:[input===undefined?'ignore':'pipe','pipe','pipe'],windowsHide:true,env,cwd,detached:process.platform!=='win32'}); }
+  catch { return resolve({code:null,output:'Не удалось запустить локальную команду',failed:true}); }
   let timer,forceTimer,stopping=false;
   const destroyPipes=()=>{child.stdin?.destroy();child.stdout?.destroy();child.stderr?.destroy()};
+  const killTree=how=>{
+   if(child.pid===undefined){try{child.kill(how)}catch{childError=true}return}
+   if(process.platform==='win32'){
+    if(how==='SIGKILL'){try{const killer=spawn('taskkill',['/pid',String(child.pid),'/T','/F'],{stdio:'ignore',windowsHide:true});killer.unref()}catch{try{child.kill(how)}catch{childError=true}}}
+    else try{child.kill(how)}catch{childError=true}
+    return;
+   }
+   try{process.kill(-child.pid,how)}catch{try{child.kill(how)}catch{childError=true}}
+  };
   const stop=()=>{
    if(stopping)return;stopping=true;
-   // A descendant can keep pipes open after the direct CLI has exited.
    if(child.exitCode!==null||child.signalCode!==null){destroyPipes();return}
-   try{child.kill()}catch{childError=true}
-   // Escalate locally, but wait for the CLI exit before allowing Runner cleanup.
-   // This does not establish whether a Docker daemon stopped a container.
-   forceTimer=setTimeout(()=>{if(child.exitCode===null&&child.signalCode===null)try{child.kill('SIGKILL')}catch{childError=true}},1000);
+   killTree('SIGTERM');
+   forceTimer=setTimeout(()=>{if(child.exitCode===null&&child.signalCode===null)killTree('SIGKILL')},1000);
   };
   const cancel=()=>{cancelled=true;stop()};
   const done=result=>{if(settled)return;settled=true;clearTimeout(timer);clearTimeout(forceTimer);signal?.removeEventListener('abort',cancel);resolve({...result,output,truncated,timedOut,...(cancelled?{cancelled:true}:{}),...(inputError?{inputError:true}:{})})};
   child.on('error',()=>{
    childError=true;
    // Spawn failure has no child to wait for. A later kill error must not be
-   // treated as proof that the already-started CLI has stopped.
+   // treated as proof that the already-started process has stopped.
    if(child.pid===undefined)done({code:null,failed:true});
   });
   child.once('exit',()=>{if(stopping)destroyPipes()});
@@ -58,7 +70,7 @@ export function command(program,args,{timeout=5000,maxOutput=MAX_OUTPUT,env=proc
 
 export function parseGoTest(result, expectedTests=[]) {
  if(result.timedOut)return {status:'Time Limit Exceeded',message:'Превышено общее время компиляции и тестов.',output:result.output};
- if(result.failed||result.code===null||result.code===125||result.code===126||result.code===127)return {status:'Runner Unavailable',message:'Docker не смог запустить контейнер. Проверьте настройки Runner.',output:result.output};
+ if(result.failed||result.code===null||result.code===125||result.code===126||result.code===127)return {status:'Runner Unavailable',message:'Локальный Go не смог запустить проверку. Проверьте доступность команды go и повторите попытку.',output:result.output};
  const lines=result.output.split('\n'), tests=new Map();let text='';let packageFailed=false;let packagePassed=false;
  for(const line of lines){
   try {const e=JSON.parse(line);if(typeof e.Output==='string')text+=e.Output;if(e.Test && ['pass','fail','skip'].includes(e.Action))tests.set(e.Test,e.Action);if(!e.Test && e.Action==='fail')packageFailed=true;if(!e.Test && e.Action==='pass')packagePassed=true}
@@ -73,163 +85,163 @@ export function parseGoTest(result, expectedTests=[]) {
  return {status:'Internal Error',message:'Не удалось достоверно определить результат проверки.',tests:outcomes,output:text};
 }
 
-export function createDockerRunner({enabled=true,runCommand=command,catalog=defaultCatalog,exerciseRoot,projectAssignments=defaultAssignments,projectAssignmentRoot,journal}={}) {
- let busy=false,pending=null,closed=false,closing;
- // Pin all commands in one operation to the validated local endpoint. Docker context
- // selection is mutable; DOCKER_CONTEXT and DOCKER_HOST must not override this pin.
- const localEndpoint=value=>typeof value==='string'&&(/^(?:unix:\/\/\/)[^\s?#]+$/i.test(value)||/^npipe:\/\/\/\/\.\/pipe\/[a-z0-9_.-]+$/i.test(value));
- const pinnedEnv=()=>{const env={...process.env};const blocked=new Set(['DOCKER_HOST','DOCKER_CONTEXT','DOCKER_TLS','DOCKER_TLS_VERIFY','DOCKER_CERT_PATH']);for(const key of Object.keys(env))if(blocked.has(key.toUpperCase()))delete env[key];return env};
- const docker=(endpoint,args,options={})=>runCommand('docker',['--host',endpoint,...args],{...options,env:pinnedEnv()});
- const pendingStatus=()=>({available:false,status:'Runner Unavailable',cleanupPending:true,message:'Не подтверждена очистка предыдущего запуска. Проверьте Docker Desktop и нажмите «Повторить очистку». Старый контейнер без меток может потребовать ручного удаления; переименованный до сохранения ID контейнер может остаться незамеченным. Новые запуски заблокированы.'});
- const journalError=()=>({available:false,status:'Runner Unavailable',cleanupPending:true,message:'Журнал Runner недоступен или повреждён. Новые запуски заблокированы; проверьте папку данных и Docker вручную.'});
- const lockError=()=>({available:false,status:'Runner Unavailable',message:'Runner занят другим экземпляром приложения или недоступна блокировка.'});
- function acquire(){if(closed)return false;try{return !journal||journal.acquire()}catch{return false}}
- function release(){if(journal)try{journal.release()}catch{}}
- function syncPending(){if(!journal)return pending;pending=journal.read();return pending}
- async function cleanup(){
-  if(!pending)return true;
-  try{journal?.assertCurrent(pending)}catch{return false}
-  if(!pending.containerGone){
-   let inspected;try{inspected=await docker(pending.endpoint,['inspect','--format','{{.Id}} {{index .Config.Labels "academy.component"}} {{index .Config.Labels "academy.session"}}',pending.containerId||pending.name],{timeout:5000,maxOutput:1000})}catch{}
-   if(inspected?.code===0&&!inspected.failed&&!inspected.timedOut&&inspected.truncated)return false;
-   if(inspected?.code===0&&!inspected.failed&&!inspected.timedOut&&!inspected.truncated){
-    const match=/^([a-f0-9]{64}) go-runner (academy-(?:project-)?[0-9a-f]{24})$/.exec(String(inspected.output||'').trim());
-    if(!match||match[2]!==pending.name||(pending.containerId&&pending.containerId!==match[1]))return false;
-    try{
-     journal?.assertCurrent(pending);
-     if(!pending.containerId){journal?.bindContainer(pending.endpoint,pending.name,match[1]);pending.containerId=match[1]}
-     journal?.assertCurrent(pending);
-    }catch{return false}
-    let removed;try{removed=await docker(pending.endpoint,['rm','-f',match[1]],{timeout:5000,maxOutput:1000})}catch{}
-    if(removed?.code===0&&!removed.failed&&!removed.timedOut&&!removed.truncated)pending.containerGone=true;
-    else {let listed;try{listed=await docker(pending.endpoint,['ps','-a','--no-trunc','--filter','id='+match[1],'--format','{{.ID}}'],{timeout:5000,maxOutput:1000})}catch{}
-     if(listed?.code===0&&!listed.failed&&!listed.timedOut&&!listed.truncated&&!String(listed.output??'').trim())pending.containerGone=true;else return false;
-    }
-   }else{
-    let listed;try{listed=await docker(pending.endpoint,pending.containerId?['ps','-a','--no-trunc','--filter','id='+pending.containerId,'--format','{{.ID}}']:['ps','-a','--filter','name=^/'+pending.name+'$','--format','{{.Names}}'],{timeout:5000,maxOutput:1000})}catch{}
-    if(listed?.code===0&&!listed.failed&&!listed.timedOut&&!listed.truncated&&!String(listed.output??'').trim())pending.containerGone=true;else return false;
-   }
+export function createLocalGoRunner({enabled=true,runCommand=command,catalog=defaultCatalog,exerciseRoot,projectAssignments=defaultAssignments,projectAssignmentRoot,goBinary}={}) {
+ let busy=false,closed=false,closing;
+ let goInfoPromise=null;
+ const cancelled=()=>({status:'Cancelled',message:'Запуск отменён.',output:''});
+ const disabledStatus=()=>({available:false,status:'Runner Unavailable',message:'Runner выключен. См. инструкцию по настройке локального Go.'});
+ const missingStatus=binary=>({available:false,status:'Runner Unavailable',reason:'go_missing',goPath:binary,message:`Локальный Go не найден: команда "${binary}" недоступна. Установите Go с https://go.dev/dl/ и убедитесь, что его каталог добавлен в PATH, затем нажмите «Проверить снова». Если Go установлен в нестандартное место, укажите путь к исполняемому файлу в переменной окружения ACADEMY_GO_BINARY.`});
+ // A successful probe is cached for the runner's lifetime. A failed probe
+ // is deliberately not cached: the UI's "check again" action must notice a
+ // toolchain installed (or made reachable) after the server started.
+ function resolveGo(){
+  if(!goInfoPromise){
+   goInfoPromise=(async()=>{
+    const binary=goBinary||process.env.ACADEMY_GO_BINARY||'go';
+    let probe=null;
+    try{probe=await runCommand(binary,['version'],{timeout:5000,maxOutput:2000})}catch{probe=null}
+    const match=probe&&probe.code===0?/go(\d+)\.(\d+)(?:\.(\d+))?/.exec(probe.output||''):null;
+    if(!match){goInfoPromise=null;return {available:false,binary}}
+    const gofmtPath=(binary.includes('/')||binary.includes('\\'))?join(dirname(binary),process.platform==='win32'?'gofmt.exe':'gofmt'):'gofmt';
+    return {available:true,binary,gofmtPath,version:`${match[1]}.${match[2]}`,full:(probe.output||'').trim()};
+   })();
   }
-  if(pending.dir){try{journal?.assertCurrent(pending);journal?.validateWork();await rm(pending.dir,{recursive:true,force:true,maxRetries:3})}catch{return false}}
-  if(journal){try{journal.clear(pending)}catch{return false}}
-  pending=null;return true;
+  return goInfoPromise;
  }
- async function retryCleanup(){
-  if(busy)return {available:false,status:'Runner Unavailable',cleanupPending:!!pending,message:'Другая операция Runner выполняется. Повторите позже.'};
-  if(!acquire())return lockError();busy=true;
-  try{try{syncPending()}catch{return journalError()}if(!await cleanup())return pendingStatus();return publicStatus(await preflight())}catch{return pending?pendingStatus():journalError()}finally{release();busy=false}
+ async function status(){
+  if(!enabled)return disabledStatus();
+  const info=await resolveGo();
+  if(!info.available)return missingStatus(info.binary);
+  return {available:true,status:'Ready',message:`Найден локальный Go (${info.full}). Код заданий выполняется прямо на вашем компьютере, без Docker-контейнера.`,goVersion:info.version,goBinary:info.full,goPath:info.binary};
  }
- const cancelled=()=>({status:'Cancelled',message:'Запуск отменён; очистка контейнера не гарантирована. Проверьте Docker Desktop.',output:''});
- async function preflight(endpointOverride,signal){
-  if(signal?.aborted)return {available:false,...cancelled()};
-  if(!enabled)return {available:false,status:'Runner Unavailable',message:'Runner выключен. См. инструкцию по безопасной настройке Docker.'};
-  let endpoint=endpointOverride;
-  if(!endpoint){
-   const override=process.env.DOCKER_HOST;
-   if(override&&process.env.DOCKER_CONTEXT)return {available:false,status:'Runner Unavailable',message:'Одновременно заданы DOCKER_HOST и DOCKER_CONTEXT. Выберите одно локальное подключение.'};
-   if(override)endpoint=override;
-   else {
-    const context=await runCommand('docker',['context','inspect','--format','{{(index .Endpoints "docker").Host}}'],{timeout:5000,maxOutput:2000,signal});
-    if(signal?.aborted)return {available:false,...cancelled()};
-    if(context.code!==0||context.timedOut||context.failed)return {available:false,status:'Runner Unavailable',message:'Docker CLI или контекст недоступен. Проверьте установку и запуск Docker Desktop.'};
-    endpoint=context.output.trim();
-   }
-  }
-  if(!localEndpoint(endpoint))return {available:false,status:'Runner Unavailable',message:'Docker endpoint не является локальным unix/npipe endpoint.'};
-  const info=await docker(endpoint,['info','--format','{{.ServerVersion}}'],{timeout:5000,maxOutput:2000,signal});
-  if(signal?.aborted)return {available:false,...cancelled()};
-  if(info.code!==0||info.timedOut||info.failed)return {available:false,status:'Runner Unavailable',message:'Docker недоступен. Проверьте запуск Docker Desktop.'};
-  const image=await docker(endpoint,['image','inspect',IMAGE],{timeout:5000,maxOutput:2000,signal});
-  if(signal?.aborted)return {available:false,...cancelled()};
-  if(image.timedOut||image.failed||image.code===null)return {available:false,status:'Runner Unavailable',message:'Не удалось проверить локальный Go-образ. Проверьте Docker Desktop и повторите проверку.'};
-  if(image.code!==0)return {available:false,status:'Runner Unavailable',reason:'image_missing',canDownload:true,image:IMAGE,endpoint,message:`Не удалось найти образ ${IMAGE}. Если Docker работает, его можно загрузить из Docker Hub.`};
-  return {available:true,status:'Ready',message:'Docker Runner включён. Проверка работает в контейнере без сети.',image:IMAGE,endpoint};
+ // Kept for API compatibility with the former Docker-image flow: there is
+ // no image to download for a local toolchain, so this just reports status.
+ async function prepareImage(){return status()}
+ async function retryCleanup(){return status()}
+ // Deterministic environment for toolchain invocations: no module downloads
+ // (projects may opt into the staged file proxy instead), no toolchain
+ // auto-download, no user go.env surprises, caches inside the work dir.
+ const goEnv=(dir,extra={})=>({...process.env,HOME:dir,GOPATH:join(dir,'.gopath'),GOCACHE:join(dir,'.gocache'),GOMODCACHE:join(dir,'.gomodcache'),GOPROXY:'off',GOSUMDB:'off',GOTOOLCHAIN:'local',GOWORK:'off',GOENV:'off',CGO_ENABLED:'0',...extra});
+ async function writeProjectFile(dir,relative,content){
+  const parts=relative.split('/');let parent=dir;
+  for(const part of parts.slice(0,-1)){parent=join(parent,part);await mkdir(parent,{recursive:true,mode:0o755});await chmod(parent,0o755)}
+  const target=join(parent,parts.at(-1));
+  await writeFile(target,content,{mode:0o644,flag:'wx'});await chmod(target,0o644);
+  return target;
  }
- const publicStatus=({endpoint,...state})=>state;
- async function status(){try{if(pending||journal?.read())return pendingStatus()}catch{return journalError()}return publicStatus(await preflight())}
- async function prepareImage(){
-  if(busy)return {available:false,status:'Runner Unavailable',message:'Другая операция Runner уже выполняется.'};
-  if(!acquire())return lockError();busy=true;
-  try{
-   try{if(syncPending())return pendingStatus()}catch{return journalError()}
-   const initial=await preflight();
-   if(initial.available||!initial.canDownload)return publicStatus(initial);
-   const pull=await docker(initial.endpoint,['pull',IMAGE],{timeout:600000,maxOutput:5000});
-   if(pull.timedOut)return {available:false,status:'Runner Unavailable',message:'Время загрузки образа истекло. Проверьте интернет и повторите попытку.'};
-   if(pull.failed||pull.code!==0)return {available:false,status:'Runner Unavailable',message:'Docker не смог загрузить образ. Проверьте интернет и Docker Desktop.',detail:pull.output?.slice(-2000)||''};
-   return publicStatus(await preflight(initial.endpoint));
-  }catch{return {available:false,status:'Runner Unavailable',message:'Не удалось загрузить образ.'}}
-  finally{release();busy=false}
+ const unavailableRun=info=>({...missingStatus(info.binary),output:''});
+ async function buildBinary(info,dir,target,signal){
+  return runCommand(info.binary,['build','-o',join(dir,BIN_NAME),target],{cwd:dir,env:goEnv(dir),timeout:RUN_TIMEOUT,maxOutput:MAX_OUTPUT,signal});
+ }
+ function mapProgramResult(result,mode){
+  if(result.timedOut)return {status:'Time Limit Exceeded',message:'Превышено время запуска.',output:result.output};
+  if(result.failed||result.code===null||[125,126,127].includes(result.code))return {status:'Runner Unavailable',message:'Собранная программа не запущена.',output:result.output};
+  if(result.inputError)return {status:'Input Error',message:'Передача стандартного ввода прервалась; программа могла получить не все данные.',output:result.output};
+  if(result.truncated)return {status:'Output Limit Exceeded',message:'Превышен лимит вывода.',output:result.output};
+  if(result.code===0)return {status:mode==='format'?'Formatted':'Completed',message:mode==='format'?'Форматирование завершено.':'Программа завершена.',output:result.output};
+  return {status:/syntax error|undefined:|cannot use |build failed|expected |declared and not used/i.test(result.output)?'Compilation Error':'Runtime Error',message:'Запуск завершился с ошибкой. Подробности ниже.',output:result.output};
+ }
+ function mapBuildResult(result){
+  if(result.timedOut)return {status:'Time Limit Exceeded',message:'Превышено время компиляции.',output:result.output};
+  if(result.failed||result.code===null)return {status:'Runner Unavailable',message:'Локальная компиляция не запущена. Проверьте доступность команды go.',output:result.output};
+  if(result.code!==0)return {status:'Compilation Error',message:'Компиляция не прошла. Проверьте сообщение компилятора.',output:result.output};
+  return null;
  }
  async function run({exercise,code,mode,stdin,args,signal}) {
   const playground=exercise==='playground';let spec;
   if(!playground){try{spec=loadExercise(exercise,catalog,exerciseRoot)}catch{return {status:'Internal Error',message:'Задание или его тесты недоступны либо имеют некорректную конфигурацию.',output:''}}}
   if((stdin!==undefined&&(!playground||mode!=='program'||!validRunnerStdin(stdin)))||(args!==undefined&&(!playground||mode!=='program'||!validRunnerArgs(args)))||!(exercise==='playground'?['program','format']:['open','full']).includes(mode)||typeof code!=='string'||Buffer.byteLength(code)>100000)return {status:'Internal Error',message:'Некорректный код или режим проверки.',output:''};
   if(busy)return {status:'Runner Unavailable',message:'Другая проверка уже выполняется.',output:''};
-  if(!acquire())return {...lockError(),output:''};
-  try{if(syncPending()){release();return {...pendingStatus(),output:''}}}catch{release();return {...journalError(),output:''}}
-  busy=true;let dir;let name;let started=false;let endpoint;
+  if(signal?.aborted)return cancelled();
+  if(!enabled)return {...disabledStatus(),output:''};
+  busy=true;let dir;
   try {
-   const ready=await preflight(undefined,signal);if(!ready.available)return {...publicStatus(ready),output:''};endpoint=ready.endpoint;
-   name=`academy-${randomBytes(12).toString('hex')}`;
-   if(journal){dir=journal.start(endpoint,name);await mkdir(dir,{mode:0o755})}else dir=await mkdtemp(join(tmpdir(),'academy-run-'));if(dir.includes(','))return {status:'Runner Unavailable',message:'Путь временного каталога содержит запятую и несовместим с Docker mount.',output:''};
-   await chmod(dir,0o755);
-   const files=[playground?'main.go':'solution.go','go.mod'];
-   const writes=[writeFile(join(dir,files[0]),code,{mode:0o644}),writeFile(join(dir,'go.mod'),`module academy.local/solution\n\ngo ${GO_MODULE_VERSION}\n`,{mode:0o644})];
-   if(!playground){
-    files.push('open_test.go');writes.push(writeFile(join(dir,'open_test.go'),spec.open,{mode:0o644}));
-    if(mode==='full'){files.push('hidden_test.go');writes.push(writeFile(join(dir,'hidden_test.go'),spec.hidden,{mode:0o644}));}
-   }
-   await Promise.all(writes);
-   await Promise.all(files.map(file=>chmod(join(dir,file),0o644)));
+   const info=await resolveGo();
+   if(!info.available)return unavailableRun(info);
    if(signal?.aborted)return cancelled();
-   const dockerArgs=['run',...(stdin!==undefined?['--interactive']:[]),'--name',name,'--label','academy.component=go-runner','--label',`academy.session=${name}`,'--rm','--pull=never','--network=none','--read-only','--cap-drop=ALL','--security-opt=no-new-privileges','--pids-limit=96','--memory=768m','--memory-swap=768m','--cpus=1','--user=65534:65534','--tmpfs','/tmp:rw,nosuid,nodev,exec,size=512m','--mount',`type=bind,src=${dir},dst=/work,readonly`,'--workdir','/work','--env','HOME=/tmp','--env','GOCACHE=/tmp/gocache','--env','GOMODCACHE=/tmp/gomodcache','--env','GOPROXY=off','--env','GOSUMDB=off','--env','GOTOOLCHAIN=local','--env','GOWORK=off','--env','CGO_ENABLED=0','--entrypoint',mode==='format'?'/usr/local/go/bin/gofmt':'/usr/local/go/bin/go',IMAGE,...(playground?(mode==='format'?['/work/main.go']:['run','.',...(args??[])]):['test','-json','-count=1','-timeout=15s','.'])];
-   started=true; const result=await docker(endpoint,dockerArgs,{timeout:60000,maxOutput:MAX_OUTPUT,signal,...(stdin!==undefined?{input:stdin}:{})});
-   if(signal?.aborted||result.cancelled)return cancelled();
-   if(playground){
-    if(result.timedOut)return {status:'Time Limit Exceeded',message:'Превышено время запуска.',output:result.output};
-    if(result.failed||result.code===null||[125,126,127].includes(result.code))return {status:'Runner Unavailable',message:'Контейнер не запущен.',output:result.output};
-    if(result.inputError)return {status:'Input Error',message:'Передача стандартного ввода прервалась; программа могла получить не все данные.',output:result.output};
-    if(result.truncated)return {status:'Output Limit Exceeded',message:'Превышен лимит вывода.',output:result.output};
-    if(result.code===0)return {status:mode==='format'?'Formatted':'Completed',message:mode==='format'?'Форматирование завершено.':'Программа завершена.',output:result.output};
-    return {status:/syntax error|undefined:|cannot use |build failed|expected |declared and not used/i.test(result.output)?'Compilation Error':'Runtime Error',message:'Запуск завершился с ошибкой. Подробности ниже.',output:result.output};
+   dir=await mkdtemp(join(tmpdir(),'academy-run-'));
+   await chmod(dir,0o755);
+   await writeFile(join(dir,playground?'main.go':'solution.go'),code,{mode:0o644});
+   await writeFile(join(dir,'go.mod'),`module academy.local/solution\n\ngo ${info.version}\n`,{mode:0o644});
+   if(!playground){
+    await writeFile(join(dir,'open_test.go'),spec.open,{mode:0o644});
+    if(mode==='full')await writeFile(join(dir,'hidden_test.go'),spec.hidden,{mode:0o644});
    }
+   if(signal?.aborted)return cancelled();
+   const env=goEnv(dir);
+   if(playground&&mode==='format'){
+    const result=await runCommand(info.gofmtPath,[join(dir,'main.go')],{cwd:dir,env,timeout:RUN_TIMEOUT,maxOutput:MAX_OUTPUT,signal});
+    if(signal?.aborted||result.cancelled)return cancelled();
+    if(result.failed||result.code===null)return {status:'Runner Unavailable',message:'Команда gofmt не запущена. Проверьте установку Go.',output:result.output};
+    return mapProgramResult(result,'format');
+   }
+   if(playground){
+    const built=await buildBinary(info,dir,'.',signal);
+    if(signal?.aborted||built.cancelled)return cancelled();
+    const buildFailure=mapBuildResult(built);
+    if(buildFailure)return buildFailure;
+    const result=await runCommand(join(dir,BIN_NAME),args??[],{cwd:dir,env,timeout:RUN_TIMEOUT,maxOutput:MAX_OUTPUT,signal,...(stdin!==undefined?{input:stdin}:{})});
+    if(signal?.aborted||result.cancelled)return cancelled();
+    return mapProgramResult(result,'program');
+   }
+   const result=await runCommand(info.binary,['test','-json','-count=1','-timeout=15s','.'],{cwd:dir,env,timeout:RUN_TIMEOUT,maxOutput:MAX_OUTPUT,signal});
+   if(signal?.aborted||result.cancelled)return cancelled();
    return parseGoTest(result,mode==='full'?[...spec.openTests,...spec.hiddenTests]:spec.openTests);
   } catch(error) { return {status:'Internal Error',message:'Не удалось подготовить проверку.',output:String(error.message||error).slice(0,1000)}; }
   finally {
-   if(dir||started){pending={endpoint,name,dir,containerGone:!started};if(!await cleanup()){release();busy=false;return {...pendingStatus(),output:''}}}
-   release();busy=false;
+   if(dir)await rm(dir,{recursive:true,force:true,maxRetries:3}).catch(()=>{});
+   busy=false;
   }
  }
  async function runProject({files,mode,assignment,stdin,runTarget,args,moduleProxy,signal}){
   let spec;if(mode==='assignment'){try{spec=loadProjectAssignment(assignment,projectAssignments,projectAssignmentRoot)}catch{return {status:'Internal Error',message:'Задание или его тесты недоступны.',output:''}}if(files?.some(f=>typeof f?.path==='string'&&f.path.toLowerCase().endsWith('_test.go')))return {status:'Internal Error',message:'При проверке задания пользовательские файлы _test.go не допускаются.',output:''}}
   if((stdin!==undefined&&(mode!=='run'||!validRunnerStdin(stdin)))||(runTarget!==undefined&&(mode!=='run'||!validProjectRunTarget(runTarget,files)))||(args!==undefined&&(mode!=='run'||!validRunnerArgs(args)))||(moduleProxy!==undefined&&validateModuleProxy(moduleProxy))||!['run','build','test','assignment'].includes(mode)||validateGoProject('Проект',files))return {status:'Internal Error',message:'Некорректные файлы или режим проекта.',output:''};
   if(busy)return {status:'Runner Unavailable',message:'Другая проверка уже выполняется.',output:''};
-  if(!acquire())return {...lockError(),output:''};
-  try{if(syncPending()){release();return {...pendingStatus(),output:''}}}catch{release();return {...journalError(),output:''}}
-  busy=true;let dir,name,started=false,endpoint;
+  if(signal?.aborted)return cancelled();
+  if(!enabled)return {...disabledStatus(),output:''};
+  busy=true;let dir;
   try{
-   const ready=await preflight(undefined,signal);if(!ready.available)return {...publicStatus(ready),output:''};endpoint=ready.endpoint;
-   name=`academy-project-${randomBytes(12).toString('hex')}`;
-   if(journal){dir=journal.start(endpoint,name);await mkdir(dir,{mode:0o755})}else dir=await mkdtemp(join(tmpdir(),'academy-project-'));if(dir.includes(','))return {status:'Runner Unavailable',message:'Временный путь содержит запятую и несовместим с Docker mount.',output:''};await chmod(dir,0o755);
-   if(!files.some(f=>f.path==='go.mod')){await writeFile(join(dir,'go.mod'),`module academy.local/project\n\ngo ${GO_MODULE_VERSION}\n`,{mode:0o644,flag:'wx'});await chmod(join(dir,'go.mod'),0o644)}
-   for(const f of files){const parts=f.path.split('/');let parent=dir;for(const part of parts.slice(0,-1)){parent=join(parent,part);await mkdir(parent,{recursive:true,mode:0o755});await chmod(parent,0o755)}const target=join(parent,parts.at(-1));await writeFile(target,f.content,{mode:0o644,flag:'wx'});await chmod(target,0o644)}
-   if(moduleProxy){const proxyRoot=join(dir,'.academy-go-proxy');await mkdir(proxyRoot,{mode:0o755});await chmod(proxyRoot,0o755);for(const f of moduleProxy.files){const parts=f.path.split('/');let parent=proxyRoot;for(const part of parts.slice(0,-1)){parent=join(parent,part);await mkdir(parent,{recursive:true,mode:0o755});await chmod(parent,0o755)}const target=join(parent,parts.at(-1));await writeFile(target,Buffer.from(f.data,'base64'),{mode:0o644,flag:'wx'});await chmod(target,0o644)}}
-   if(spec){const target=join(dir,'academy_check_test.go');await writeFile(target,spec.source,{mode:0o644,flag:'wx'});await chmod(target,0o644)}
+   const info=await resolveGo();
+   if(!info.available)return unavailableRun(info);
    if(signal?.aborted)return cancelled();
-   const dockerArgs=['run',...(stdin!==undefined?['--interactive']:[]),'--name',name,'--label','academy.component=go-runner','--label',`academy.session=${name}`,'--rm','--pull=never','--network=none','--read-only','--cap-drop=ALL','--security-opt=no-new-privileges','--pids-limit=96','--memory=768m','--memory-swap=768m','--cpus=1','--user=65534:65534','--tmpfs','/tmp:rw,nosuid,nodev,exec,size=512m','--mount',`type=bind,src=${dir},dst=/work,readonly`,'--workdir','/work','--env','HOME=/tmp','--env','GOCACHE=/tmp/gocache','--env','GOMODCACHE=/tmp/gomodcache','--env',moduleProxy?'GOPROXY=file:///work/.academy-go-proxy':'GOPROXY=off','--env','GOSUMDB=off','--env','GOTOOLCHAIN=local','--env','GOWORK=off','--env','CGO_ENABLED=0','--entrypoint','/usr/local/go/bin/go',IMAGE,...(mode==='run'?['run',runTarget??'.',...(args??[])]:mode==='assignment'?['test','-json','-count=1','-timeout=15s','.']:mode==='build'?['build','-o','/dev/null','./...']:['test','-count=1','-timeout=15s','./...'])];
-   started=true;const result=await docker(endpoint,dockerArgs,{timeout:60000,maxOutput:MAX_OUTPUT,signal,...(stdin!==undefined?{input:stdin}:{})});
+   dir=await mkdtemp(join(tmpdir(),'academy-project-'));await chmod(dir,0o755);
+   if(!files.some(f=>f.path==='go.mod'))await writeProjectFile(dir,'go.mod',`module academy.local/project\n\ngo ${info.version}\n`);
+   for(const f of files)await writeProjectFile(dir,f.path,f.content);
+   let proxyRoot=null;
+   if(moduleProxy){proxyRoot=join(dir,'.academy-go-proxy');await mkdir(proxyRoot,{mode:0o755});await chmod(proxyRoot,0o755);for(const f of moduleProxy.files)await writeProjectFile(proxyRoot,f.path,Buffer.from(f.data,'base64'))}
+   if(spec)await writeProjectFile(dir,'academy_check_test.go',spec.source);
+   if(signal?.aborted)return cancelled();
+   const env=goEnv(dir,moduleProxy?{GOPROXY:pathToFileURL(proxyRoot).href}:{'GOPROXY':'off'});
+   if(mode==='run'){
+    const built=await buildBinary(info,dir,runTarget??'.',signal);
+    if(signal?.aborted||built.cancelled)return cancelled();
+    const buildFailure=mapBuildResult(built);
+    if(buildFailure)return buildFailure;
+    const result=await runCommand(join(dir,BIN_NAME),args??[],{cwd:dir,env,timeout:RUN_TIMEOUT,maxOutput:MAX_OUTPUT,signal,...(stdin!==undefined?{input:stdin}:{})});
+    if(signal?.aborted||result.cancelled)return cancelled();
+    return mapProgramResult(result,'run');
+   }
+   if(mode==='build'){
+    const result=await runCommand(info.binary,['build','./...'],{cwd:dir,env,timeout:RUN_TIMEOUT,maxOutput:MAX_OUTPUT,signal});
+    if(signal?.aborted||result.cancelled)return cancelled();
+    if(result.timedOut)return {status:'Time Limit Exceeded',message:'Превышено время сборки.',output:result.output};
+    if(result.failed||result.code===null)return {status:'Runner Unavailable',message:'Локальная сборка не запущена. Проверьте доступность команды go.',output:result.output};
+    if(result.truncated)return {status:'Output Limit Exceeded',message:'Вывод превышает ограничение.',output:result.output};
+    if(result.code===0)return {status:'Completed',message:'Сборка завершилась успешно; файлы сборки не сохраняются.',output:result.output};
+    return {status:'Failed',message:'Команда завершилась с ошибкой. Подробности ниже.',output:result.output};
+   }
+   const testArgs=mode==='assignment'?['test','-json','-count=1','-timeout=15s','.']:['test','-count=1','-timeout=15s','./...'];
+   const result=await runCommand(info.binary,testArgs,{cwd:dir,env,timeout:RUN_TIMEOUT,maxOutput:MAX_OUTPUT,signal});
    if(signal?.aborted||result.cancelled)return cancelled();
    if(spec)return parseGoTest(result,spec.tests);
    if(result.timedOut)return {status:'Time Limit Exceeded',message:'Превышено время выполнения проекта.',output:result.output};
-   if(result.failed||result.code===null||[125,126,127].includes(result.code))return {status:'Runner Unavailable',message:'Контейнер не запущен.',output:result.output};
-   if(result.inputError)return {status:'Input Error',message:'Передача стандартного ввода прервалась; программа могла получить не все данные.',output:result.output};
+   if(result.failed||result.code===null||[125,126,127].includes(result.code))return {status:'Runner Unavailable',message:'Локальная команда не запущена.',output:result.output};
    if(result.truncated)return {status:'Output Limit Exceeded',message:'Вывод превышает ограничение.',output:result.output};
-   if(result.code===0)return {status:'Completed',message:mode==='test'?'Команда go test завершилась успешно; наличие тестов не проверяется.':mode==='build'?'Сборка завершилась успешно; файлы сборки не сохраняются.':'Программа завершилась с кодом 0.',output:result.output};
+   if(result.code===0)return {status:'Completed',message:'Команда go test завершилась успешно; наличие тестов не проверяется.',output:result.output};
    return {status:'Failed',message:'Команда завершилась с ошибкой. Подробности ниже.',output:result.output};
   }catch(error){return {status:'Internal Error',message:'Не удалось подготовить проект.',output:String(error.message||error).slice(0,1000)}}
-  finally{if(dir||started){pending={endpoint,name,dir,containerGone:!started};if(!await cleanup()){release();busy=false;return {...pendingStatus(),output:''}}}release();busy=false}
+  finally{if(dir)await rm(dir,{recursive:true,force:true,maxRetries:3}).catch(()=>{});busy=false}
  }
- async function close(){closed=true;if(!closing)closing=(async()=>{while(busy)await new Promise(r=>setTimeout(r,20));journal?.close()})();return closing}
+ async function close(){closed=true;if(!closing)closing=(async()=>{while(busy)await new Promise(r=>setTimeout(r,20))})();return closing}
  return {status,run,runProject,prepareImage,retryCleanup,close};
 }

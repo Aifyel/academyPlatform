@@ -43,12 +43,12 @@ else { $Data = Join-Path $Root 'data' }
 $env:ACADEMY_DATA_DIR = $Data
 New-Item -ItemType Directory -Force -Path $Data | Out-Null
 # Проверка подключения приложения к Docker при запуске: ограничена по времени и
-# никогда не блокирует старт — без Docker доступны чтение и встроенная SQL-песочница.
+# никогда не блокирует старт — без Docker доступны локальный Go, чтение и встроенная SQL-песочница.
 if (Get-Command Test-AcademyDocker -ErrorAction SilentlyContinue) {
   try {
     $dockerStatus = Test-AcademyDocker
     if ($dockerStatus.Available) { Write-Host "Docker: доступен ($($dockerStatus.Endpoint))" }
-    else { Write-Host "Docker: недоступен ($($dockerStatus.Reason)) Go/PostgreSQL функции требуют Docker Desktop; чтение материалов доступно без него." }
+    else { Write-Host "Docker: недоступен ($($dockerStatus.Reason)) PostgreSQL-функции требуют Docker Desktop; локальный Go и чтение материалов доступны без него." }
   } catch {
     Write-Host 'Docker: проверка не завершена, запуск продолжается.'
   }

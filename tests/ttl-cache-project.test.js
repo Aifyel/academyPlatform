@@ -7,8 +7,8 @@ import {join} from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {createApp} from '../server/app.js';
 import {defaultAssignments,loadProjectAssignment,validateProjectAssignments} from '../server/project-assignments.js';
-import {createDockerRunner as realCreateDockerRunner} from '../server/runner.js';
-import {mockRunner} from './fixtures/mock-runner-docker.js';
+import {createLocalGoRunner as realCreateLocalGoRunner} from '../server/runner.js';
+import {mockRunner} from './fixtures/mock-runner-local.js';
 const id='ttl-cache',spec=loadProjectAssignment(id);
 const reference=readFileSync(new URL('./fixtures/ttl-cache/reference.go',import.meta.url),'utf8');
 const names=['TestAcademyCacheBasics','TestAcademyCacheExpiryBoundary','TestAcademyCacheLRUEviction','TestAcademyCacheExpiredBeforeEviction','TestAcademyCacheLenCountsLiveOnly','TestAcademyCacheConcurrentAccess'];
@@ -33,12 +33,11 @@ test('ttl-cache assignment records an attempt and completion and restores them f
  }finally{await new Promise(r=>app.server.close(r));await app.closeLabs();app.db.close()}
 });
 
-test('mock Docker stages trusted ttl-cache tests and requires every test event',async()=>{
- let output='',saw=false;const createDockerRunner=mockRunner(realCreateDockerRunner);
- const runner=createDockerRunner({runCommand:async(_cmd,args)=>{
-  if(args[0]==='context')return {code:0,output:'unix:///var/run/docker.sock'};
-  if(args[2]==='run'){
-   const dir=args.find(x=>x.startsWith('type=bind,')).match(/src=(.*),dst=\/work,readonly/)[1];assert.equal(await readFile(join(dir,'academy_check_test.go'),'utf8'),spec.source);assert.ok(args.includes('--network=none'));saw=true;return {code:0,output};
+test('local Go runner stages trusted ttl-cache tests and requires every test event',async()=>{
+ let output='',saw=false;const createLocalGoRunner=mockRunner(realCreateLocalGoRunner);
+ const runner=createLocalGoRunner({runCommand:async(cmd,args,opts)=>{
+  if(cmd==='go'&&args[0]==='test'){
+   const dir=opts.cwd;assert.equal(await readFile(join(dir,'academy_check_test.go'),'utf8'),spec.source);assert.equal(opts.env.GOPROXY,'off');saw=true;return {code:0,output};
   }return {code:0,output:''};
  }});
  try{
@@ -60,7 +59,7 @@ test('trusted ttl-cache reference passes concurrent tests and broken variants fa
 });
 
 test('real Docker grades the reference and rejects broken cache',{skip:process.env.ACADEMY_DOCKER_INTEGRATION!=='1',timeout:240000},async()=>{
- const runner=realCreateDockerRunner();try{
+ const runner=realCreateLocalGoRunner();try{
   const run=content=>runner.runProject({files:[{path:'main.go',content}],mode:'assignment',assignment:id});
   const good=await run(reference);assert.equal(good.status,'Accepted',JSON.stringify(good));
   const broken=reference.replace('!c.now().Before(entry.expiresAt)','c.now().Before(entry.expiresAt)');assert.notEqual(broken,reference);

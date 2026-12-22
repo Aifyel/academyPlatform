@@ -6,7 +6,7 @@ import {join} from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {createApp} from '../server/app.js';
 import {defaultAssignments,loadProjectAssignment,validateProjectAssignments} from '../server/project-assignments.js';
-import {createDockerRunner} from '../server/runner.js';
+import {createLocalGoRunner} from '../server/runner.js';
 const id='service-log-report';
 const reference=readFileSync(new URL('./fixtures/service-log-report/reference.go',import.meta.url),'utf8');
 const spec=loadProjectAssignment(id);
@@ -43,7 +43,7 @@ test('trusted reference passes and broken classifications fail authored tests',{
 });
 
 test('real Docker grades reference and rejects broken report',{skip:process.env.ACADEMY_DOCKER_INTEGRATION!=='1',timeout:240000},async()=>{
- const runner=createDockerRunner();try{
+ const runner=createLocalGoRunner();try{
   const run=content=>runner.runProject({files:[{path:'main.go',content}],mode:'assignment',assignment:id});
   const good=await run(reference);assert.equal(good.status,'Accepted',JSON.stringify(good));
   const bad=await run(reference.replace('if *status>=500','if *status>=400'));assert.equal(bad.status,'Wrong Answer',JSON.stringify(bad));
