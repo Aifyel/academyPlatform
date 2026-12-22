@@ -6,3 +6,5 @@ dist/
 
 # Runtime data lives next to the program (server/instance-identity.js).
 /data/
+
+GoBackendAcademy-Setup.zip
