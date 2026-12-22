@@ -93,6 +93,12 @@ func (a *app) route(w http.ResponseWriter, r *http.Request, p string, isImport b
 		return
 	}
 	if m == "POST" && p == "/api/backup/import" {
+		// Validate first: a malformed copy must not write anything,
+		// not even the pre-import safety snapshot.
+		if _, err := validateBackup(body, a.ct); err != nil {
+			writeJSON(w, 400, map[string]any{"error": "Не удалось импортировать копию: " + err.Error()})
+			return
+		}
 		if err := safetyBackup(a.db, a.dataDir, "import"); err != nil {
 			// JS safety backup failure aborts import inside transaction; mirror by refusing.
 			writeJSON(w, 400, map[string]any{"error": "Не удалось импортировать копию: " + err.Error()})

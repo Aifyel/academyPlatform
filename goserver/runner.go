@@ -175,9 +175,7 @@ type localGoRunner struct {
 	mu       sync.Mutex
 	sem      chan struct{}
 	inflight int
-	closed   bool
 	cached   *goInfo
-	goModVer string
 	// cacheDir holds the persistent Go build/module cache (under the data
 	// directory). A fresh GOCACHE per run forced the toolchain to rebuild
 	// the standard library on every execution (several seconds even for
@@ -739,9 +737,6 @@ func (r *localGoRunner) RunProject(ctx context.Context, files []map[string]any, 
 }
 
 func (r *localGoRunner) Close() {
-	r.mu.Lock()
-	r.closed = true
-	r.mu.Unlock()
 	for {
 		r.mu.Lock()
 		inflight := r.inflight

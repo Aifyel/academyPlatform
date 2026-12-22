@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strconv"
+	"sync"
 	"syscall"
 )
 
@@ -115,40 +116,33 @@ func run() int {
 
 	var app *app
 	var srv *http.Server
-	shuttingDown := false
 	failed := false
+	// shutdown can be triggered from three goroutines (SIGINT/SIGTERM and
+	// the HTTP shutdown endpoint), so the body runs exactly once.
+	var shutdownOnce sync.Once
 	shutdown := func() {
-		if shuttingDown {
-			return
-		}
-		shuttingDown = true
-		fmt.Println("Остановка Go Backend Academy...")
-		if app != nil {
-			app.beginDrain()
-		}
-		if srv != nil {
-			_ = srv.Shutdown(context.Background())
-		}
-		if app != nil {
-			app.waitForDrain()
-			app.closeLabs()
-			if err := app.db.Close(); err != nil {
-				failed = true
-				fmt.Fprintln(os.Stderr, "Не удалось закрыть базу:", err)
+		shutdownOnce.Do(func() {
+			fmt.Println("Остановка Go Backend Academy...")
+			if app != nil {
+				app.beginDrain()
 			}
-		}
-		if failed {
-			os.Exit(1)
-		}
-		os.Exit(0)
+			if srv != nil {
+				_ = srv.Shutdown(context.Background())
+			}
+			if app != nil {
+				app.waitForDrain()
+				app.closeLabs()
+				if err := app.db.Close(); err != nil {
+					failed = true
+					fmt.Fprintln(os.Stderr, "Не удалось закрыть базу:", err)
+				}
+			}
+			if failed {
+				os.Exit(1)
+			}
+			os.Exit(0)
+		})
 	}
-
-	sigCh := make(chan os.Signal, 2)
-	signal.Notify(sigCh, os.Interrupt, syscall.SIGTERM)
-	go func() {
-		<-sigCh
-		shutdown()
-	}()
 
 	ct, err := loadContent()
 	if err != nil {
@@ -188,6 +182,16 @@ func run() int {
 		if setupReady {
 			app.pg.autoConnect(allowCreate)
 		}
+	}()
+
+	// Signals are registered only now: before this point app/srv are not
+	// yet assigned, and a signal in that tiny startup window keeps the
+	// default action instead of racing the assignments.
+	sigCh := make(chan os.Signal, 2)
+	signal.Notify(sigCh, os.Interrupt, syscall.SIGTERM)
+	go func() {
+		<-sigCh
+		shutdown()
 	}()
 
 	fmt.Printf("Go Backend Academy: http://127.0.0.1:%d | Данные: %s\n", actualPort, dataDir)
