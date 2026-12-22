@@ -1,3 +1,3 @@
 @echo off
-"%~dp0runtime\node.exe" "%~dp0scripts\check-installation.js" --full
+"%~dp0..\program\runtime\node.exe" "%~dp0check-installation.js" --full %*
 if errorlevel 1 pause

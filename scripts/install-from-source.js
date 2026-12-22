@@ -48,7 +48,7 @@ function moveDirectory(from,to){
 export async function installFromSource({source=SOURCE_ROOT,destination,runtime=process.execPath,version=process.versions.node,license,build,assemble,fetchLicense,installDependencies,skipVerify=false,verify,install}={}){
  const sourcePath=realpathSync(resolve(source));
  const target=resolve(destination||join(sourcePath,'GoBackendAcademy'));
- for(const marker of [['package.json'],['server','index.js'],['src','main.jsx'],['scripts','assemble-portable.js'],['scripts','Install-Academy.ps1']]){
+ for(const marker of [['package.json'],['server','index.js'],['src','main.jsx'],['scripts','assemble-portable.js'],['scripts','Install-Academy.ps1'],['Start-Academy.cmd'],['Update-Academy.cmd'],['scripts','Check-Portable.cmd'],['scripts','update-portable.js'],['START.md'],['UPDATE.md']]){
   if(!existsSync(join(sourcePath,...marker)))throw Error(`В папке ${sourcePath} не найден обязательный файл исходников: ${join(...marker)}. Установка из исходников возможна только из полной папки исходного кода.`);
  }
  if(target===sourcePath)throw Error('Каталог установки не должен совпадать с папкой исходников.');

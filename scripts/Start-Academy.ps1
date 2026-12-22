@@ -1,17 +1,28 @@
 ﻿# The backend listens exclusively on 127.0.0.1; never expose it or its Docker connection externally.
 $ErrorActionPreference = 'Stop'
 $Root = Split-Path -Parent $PSScriptRoot
+$DeliveryParent = Split-Path -Parent $PSScriptRoot
 $Url = 'http://127.0.0.1:3001'
 $DockerHelper = Join-Path $PSScriptRoot 'docker-prepare.ps1'
 if (Test-Path -LiteralPath $DockerHelper -PathType Leaf) { . $DockerHelper }
-# Единая точка входа: в папке поставки программы ещё нет (только архив и установщик) — сначала установка.
+# Единая точка входа: в папке поставки программы ещё нет — сначала установка.
+# Распакованная поставка: рядом с папкой installer лежит братская папка
+# program/; корневой Start-Academy.cmd запускает установленный экземпляр,
+# а установка идёт из этой папки installer/.
+# Плоская (легаси) поставка и папка исходников: программа — в $Root.
 if (-not (Test-Path (Join-Path $Root 'portable.json')) -and -not (Test-Path (Join-Path $Root 'package.json'))) {
+  $packedProgram = Join-Path $DeliveryParent 'program'
+  $siblingInstaller = Join-Path (Join-Path $DeliveryParent 'installer') 'Install-Academy.ps1'
+  if ((Test-Path -LiteralPath (Join-Path $packedProgram 'portable.json') -PathType Leaf) -and (Test-Path -LiteralPath $siblingInstaller -PathType Leaf)) {
+    & $siblingInstaller -Launch @args
+    exit 0
+  }
   $installer = Join-Path $PSScriptRoot 'Install-Academy.ps1'
   if (Test-Path -LiteralPath $installer -PathType Leaf) {
     & $installer -Launch @args
     exit 0
   }
-  throw 'Файлы программы рядом не найдены. Полностью распакуйте поставку или запустите Install-Academy.cmd.'
+  throw 'Файлы программы рядом не найдены. Полностью распакуйте поставку или запустите Start-Academy.cmd из корня поставки.'
 }
 $Portable = Test-Path (Join-Path $Root 'portable.json')
 $BundledNode = Join-Path $Root 'runtime\node.exe'
@@ -21,10 +32,10 @@ if ($Portable) {
   $node = $BundledNode
 } else {
   $nodeCommand = Get-Command node.exe -ErrorAction SilentlyContinue
-  if (-not $nodeCommand) { throw 'Node.js не найден. Соберите программу из исходников по INSTALL.md или используйте установщик из архива (Install-Academy.cmd).' }
+  if (-not $nodeCommand) { throw 'Node.js не найден. Соберите программу из исходников по INSTALL.md или используйте установщик из архива (папка installer в поставке).' }
   $node = $nodeCommand.Source
 }
-if (-not (Test-Path (Join-Path $Root 'dist\index.html')) -or -not (Test-Path (Join-Path $Root 'node_modules'))) { throw 'Приложение не собрано. Выполните npm ci и npm run build по INSTALL.md или установите программу из архива (Install-Academy.cmd).' }
+if (-not (Test-Path (Join-Path $Root 'dist\index.html')) -or -not (Test-Path (Join-Path $Root 'node_modules'))) { throw 'Приложение не собрано. Выполните npm ci и npm run build по INSTALL.md или установите программу из архива (папка installer в поставке).' }
 # Compare the running server with this directory, data path and runtime. This is not authentication.
 Set-Location -LiteralPath $Root
 $ExpectedIdentity = (& $node (Join-Path $Root 'server\instance-identity.js') | Out-String).Trim()

@@ -133,7 +133,7 @@ test('swap failure restores the previous program and reports it',async()=>{
 
 test('update launcher wires the bundled runtime to the updater CLI',()=>{
  const script=readFileSync(new URL('../Update-Academy.cmd',import.meta.url),'utf8');
- assert.match(script,/runtime\\node\.exe/);assert.match(script,/scripts\\update-portable\.js/);assert.match(script,/--install "%~dp0\."/);
+ assert.match(script,/program\\runtime\\node\.exe/);assert.match(script,/update-portable\.js/);
  const cli=readFileSync(new URL('../scripts/update-portable.js',import.meta.url),'utf8');
  assert.match(cli,/applyPortableUpdate/);assert.match(cli,/rollbackPortableUpdate/);assert.match(cli,/confirmed-stopped/);
  assert.ok(randomUUID());

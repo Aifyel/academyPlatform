@@ -12,6 +12,8 @@ function fixture(){
   mkdirSync(join(source,dir),{recursive:true});writeFileSync(join(source,dir,file),'ok');
  }
  writeFileSync(join(source,'package.json'),'{}');
+ for(const file of ['Start-Academy.cmd','Update-Academy.cmd','START.md','UPDATE.md'])writeFileSync(join(source,file),file);
+ writeFileSync(join(source,'scripts','Check-Portable.cmd'),'cmd');writeFileSync(join(source,'scripts','update-portable.js'),'ok');
  return {temp,source,cleanup:()=>rmSync(temp,{recursive:true,force:true})};
 }
 async function fakeAssemble({output,license}){
