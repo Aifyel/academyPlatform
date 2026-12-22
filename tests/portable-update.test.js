@@ -11,7 +11,7 @@ function makeProgram(dir,version,marker){
  mkdirSync(join(dir,'runtime'),{recursive:true});
  const node=`fake-node-${version}`;
  writeFileSync(join(dir,'runtime','node.exe'),node);
- writeFileSync(join(dir,'portable.json'),JSON.stringify({format:'go-backend-academy-portable',version:1,nodeVersion:'test',nodeSha256:sha(node),runnerImage:'golang:1.26'}));
+ writeFileSync(join(dir,'portable.json'),JSON.stringify({format:'go-backend-academy-portable',version:1,nodeVersion:'test',nodeSha256:sha(node)}));
  writeFileSync(join(dir,'package.json'),JSON.stringify({name:'go-backend-academy',version}));
  writeFileSync(join(dir,'marker.txt'),marker);
 }

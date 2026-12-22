@@ -1,4 +1,4 @@
-import {mockRunner} from './fixtures/mock-runner-docker.js';
+import {mockRunner} from './fixtures/mock-runner-local.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {existsSync, mkdtempSync, readFileSync, rmSync} from 'node:fs';
@@ -48,49 +48,41 @@ test('timeout releases inherited pipes after the direct child has exited',{skip:
  }finally{killMarker(marker);if(running)await Promise.race([running,deadline(5000)]);rmSync(dir,{recursive:true,force:true})}
 });
 
-test('runner remains blocked until local child exits and cleanup is confirmed',{skip:process.platform==='win32',timeout:20000},async()=>{
+test('runner remains blocked until the local child exits after abort, then cleans up',{skip:process.platform==='win32',timeout:20000},async()=>{
  const {access}=await import('node:fs/promises');
- const {createDockerRunner:realCreateDockerRunner}=await import('../server/runner.js');const createDockerRunner=mockRunner(realCreateDockerRunner);
+ const {createLocalGoRunner:realCreateLocalGoRunner}=await import('../server/runner.js');const createLocalGoRunner=mockRunner(realCreateLocalGoRunner);
  const dir=mkdtempSync(join(tmpdir(),'academy-cli-runner-')),marker=join(dir,'pid'),controller=new AbortController();
- let childFinished=false,cleanupCalls=0,allowCleanup=false,workdir,operation;
- const runner=createDockerRunner({runCommand:async(_program,args,options)=>{
-  if(args[0]==='context')return {code:0,output:'unix:///var/run/docker.sock'};
-  if(args[2]==='run'){
-   workdir=args.find(x=>x.startsWith('type=bind,')).match(/src=(.*),dst=\/work,readonly/)[1];
+ let childFinished=false,workdir,operation;
+ const runner=createLocalGoRunner({runCommand:async(program,args,options)=>{
+  if(program==='go'&&args[0]==='build'){
+   workdir=options.cwd;
    const result=await command(process.execPath,['-e',stubborn,marker],{...options,timeout:10000});childFinished=true;return result;
   }
-  if(args[2]==='rm'){assert.equal(childFinished,true,'cleanup started while the direct CLI was still alive');cleanupCalls++;return {code:allowCleanup?0:1,output:''}}
-  if(args[2]==='ps')return {code:1,output:'unavailable'};
   return {code:0,output:''};
  }});
  try{
   operation=runner.run({exercise:'playground',mode:'program',code:'package main',signal:controller.signal});
   await waitForFile(marker);controller.abort();
   const busy=await runner.run({exercise:'playground',mode:'program',code:'package main'});
-  assert.equal(busy.status,'Runner Unavailable');assert.equal(cleanupCalls,0);
+  assert.equal(busy.status,'Runner Unavailable');assert.equal(childFinished,false);
   const result=await Promise.race([operation,deadline(6000)]);
-  assert.equal(result.status,'Runner Unavailable');assert.equal(result.cleanupPending,true);assert.equal(cleanupCalls,1);
-  await access(workdir);assert.equal((await runner.status()).cleanupPending,true);
-  allowCleanup=true;assert.equal((await runner.retryCleanup()).available,true);await assert.rejects(access(workdir));
+  assert.equal(result.status,'Cancelled');assert.equal(childFinished,true);
+  await assert.rejects(access(workdir));
+  assert.equal((await runner.status()).available,true);
  }finally{
   controller.abort();killMarker(marker);if(operation)await Promise.race([operation,deadline(5000)]);
-  allowCleanup=true;await runner.retryCleanup();await runner.close();rmSync(dir,{recursive:true,force:true});
+  await runner.close();rmSync(dir,{recursive:true,force:true});
  }
 });
 
-test('timed-out or failed image inspection is not presented as a missing image',async()=>{
- const {createDockerRunner:realCreateDockerRunner}=await import('../server/runner.js');const createDockerRunner=mockRunner(realCreateDockerRunner);
- for(const inspection of [{code:null,timedOut:true,output:''},{code:null,failed:true,output:''},{code:null,output:''}]){
-  let pulls=0;
-  const runner=createDockerRunner({runCommand:async(_program,args)=>{
-   if(args[0]==='context')return {code:0,output:'unix:///var/run/docker.sock'};
-   if(args[2]==='image')return inspection;
-   if(args[2]==='pull')pulls++;
-   return {code:0,output:''};
-  }});
+test('failed or timed-out Go version probe is reported as unavailable, never as ready',async()=>{
+ const {createLocalGoRunner:realCreateLocalGoRunner}=await import('../server/runner.js');
+ for(const probe of [{code:null,timedOut:true,output:''},{code:null,failed:true,output:''},{code:1,output:'command not found'}]){
+  const runner=realCreateLocalGoRunner({runCommand:async()=>probe});
   try{
-   const status=await runner.status();assert.equal(status.available,false);assert.equal(status.canDownload,undefined);assert.match(status.message,/Не удалось проверить/);
-   const prepared=await runner.prepareImage();assert.equal(prepared.available,false);assert.equal(pulls,0);
+   const status=await runner.status();assert.equal(status.available,false);assert.equal(status.reason,'go_missing');assert.match(status.message,/Локальный Go не найден/);
+   assert.equal((await runner.prepareImage()).available,false);
+   assert.equal((await runner.run({exercise:'playground',code:'package main',mode:'program'})).status,'Runner Unavailable');
   }finally{await runner.close()}
  }
 });

@@ -1,10 +1,13 @@
 ﻿# Docker preparation shared by the installer and the launcher.
-# Mirrors the application's own endpoint rules: a local unix/npipe endpoint
-# only, DOCKER_HOST and DOCKER_CONTEXT must not both be set, every probe is
-# time-bounded, and images are pulled only after an explicit confirmation
-# (or -Yes). Containers created here are one-off --rm smoke checks; the
-# application itself creates and removes its per-task containers.
-$script:AcademyDockerImages = @('golang:1.26', 'postgres:17')
+# Docker is needed only for the PostgreSQL laboratories; Go code runs with
+# the toolchain installed on the user's own machine. Mirrors the
+# application's own endpoint rules: a local unix/npipe endpoint only,
+# DOCKER_HOST and DOCKER_CONTEXT must not both be set, every probe is
+# time-bounded, and the PostgreSQL image is pulled only after an explicit
+# confirmation (or -Yes). Containers created here are one-off --rm smoke
+# checks; the application itself creates and removes its PostgreSQL
+# laboratory containers.
+$script:AcademyDockerImages = @('postgres:17')
 
 function Get-AcademyDockerCommand {
   $command = Get-Command docker.exe -ErrorAction SilentlyContinue
@@ -50,7 +53,7 @@ function Test-AcademyDocker {
   param([int]$TimeoutMs = 5000)
   $dockerCommand = Get-AcademyDockerCommand
   if (-not $dockerCommand) {
-    return [pscustomobject]@{ Available = $false; DockerPath = ''; Endpoint = ''; Version = ''; Reason = 'Docker CLI не найден. Для Go/PostgreSQL нужен Docker Desktop.' }
+    return [pscustomobject]@{ Available = $false; DockerPath = ''; Endpoint = ''; Version = ''; Reason = 'Docker CLI не найден. Для PostgreSQL нужен Docker Desktop.' }
   }
   $dockerPath = $dockerCommand.Source
   if ($env:DOCKER_HOST -and $env:DOCKER_CONTEXT) {
@@ -128,11 +131,7 @@ function Test-AcademyDockerContainers {
   foreach ($image in $script:AcademyDockerImages) {
     $inspect = Invoke-AcademyDockerProbe -DockerPath $DockerPath -ArgumentString "--host $Endpoint image inspect $image" -TimeoutMs 10000
     if ($inspect.ExitCode -ne 0 -or $inspect.TimedOut) { continue }
-    if ($image -eq 'golang:1.26') {
-      $args = "--host $Endpoint run --rm --pull=never --entrypoint true $image"
-    } else {
-      $args = "--host $Endpoint run --rm --pull=never --entrypoint postgres $image --version"
-    }
+    $args = "--host $Endpoint run --rm --pull=never --entrypoint postgres $image --version"
     $probe = Invoke-AcademyDockerProbe -DockerPath $DockerPath -ArgumentString $args -TimeoutMs 30000
     if ($probe.ExitCode -eq 0 -and -not $probe.TimedOut) {
       Write-Host "Проверка контейнера пройдена: $image (одноразовый контейнер создан и удалён)"

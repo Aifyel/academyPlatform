@@ -9,7 +9,7 @@ const catalog={modules:[{id:'basics',number:'01',title:'Основы',descriptio
  {id:'functions',number:'01.01',module:'basics',title:'Первая глава',summary:'Описание',minutes:20,goals:[],content:{version:1,blocks:[{type:'paragraph',parts:[{type:'text',text:'Текст главы'}]}]},question:{prompt:'Вопрос?',options:['Да','Нет']},exercises:[]}]};
 const state={settings:[],progress:[],reviews:[],bookmarks:[],solved:[],practiceCompletions:[]};
 const reply=data=>({ok:true,status:200,headers:new Headers(),json:async()=>data});
-let runnerState={available:false,canDownload:true,reason:'image_missing',image:'golang:1.26',message:'Не удалось найти образ golang:1.26'};
+let runnerState={available:false,reason:'go_missing',message:'Локальный Go не найден: команда "go" недоступна.'};
 let setupCompleted=false,completedPayload=null,postgresStatus={available:true};
 const fakeFetch=async(url,opts={})=>{
  const path=String(url),method=opts.method||'GET';
@@ -34,16 +34,17 @@ const vite=await createServer({server:{middlewareMode:true},appType:'custom',opt
 const {App}=await vite.ssrLoadModule('/src/main.jsx');
 after(async()=>{cleanup();await vite.close();dom.window.close()});
 
-test('first-run wizard checks Docker and PostgreSQL, saves results and closes',async()=>{
+test('first-run wizard checks local Go, Docker and PostgreSQL, saves results and closes',async()=>{
  render(React.createElement(App));
  const dialog=await screen.findByRole('dialog');
  assert.match(dialog.textContent,/Первая настройка/);
- assert.ok(screen.getByText('Docker работает, но образ Go ещё не загружен.'));
- assert.ok(screen.getByRole('button',{name:/Загрузить образ Go/}));
- runnerState={available:true,status:'Ready',image:'golang:1.26',message:'Docker Runner включён.'};
+ assert.ok(screen.getByText(/Локальный Go не найден/));
+ assert.equal(screen.queryByRole('button',{name:/Загрузить образ Go/}),null);
+ runnerState={available:true,status:'Ready',goVersion:'1.26',goBinary:'go version go1.26.2 linux/amd64',message:'Найден локальный Go (go version go1.26.2 linux/amd64).'};
+ fireEvent.click(screen.getByRole('button',{name:/Проверить Go/}));
+ await screen.findByText(/Найден локальный Go/);
  fireEvent.click(screen.getByRole('button',{name:/Проверить подключение/}));
- await screen.findByText('Docker работает, образ Go уже на месте.');
- assert.ok(screen.getByText(/Go Runner готов/));
+ await screen.findByText(/Docker работает: PostgreSQL-лаборатории/);
  await waitFor(()=>assert.equal(screen.getByRole('button',{name:/Проверить PostgreSQL/}).disabled,false));fireEvent.click(screen.getByRole('button',{name:/Проверить PostgreSQL/}));
  await screen.findByText(/Образ PostgreSQL найден/);
  fireEvent.click(screen.getByRole('button',{name:/Завершить настройку/}));

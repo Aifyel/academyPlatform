@@ -15,30 +15,26 @@ function StatusIcon({state}) {
   return <Sparkles size={17} aria-hidden="true"/>;
 }
 
-export default function FirstSetup({runner, downloading, onCheckRunner, onPrepareRunner, onCompleted}) {
+export default function FirstSetup({runner, onCheckRunner, onCompleted}) {
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
+  const [dockerOk, setDockerOk] = useState(null);
   const [pg, setPg] = useState('unknown');
   const [pgMessage, setPgMessage] = useState('');
   const [skipped, setSkipped] = useState([]);
 
-  const dockerReachable = runner?.available === true || runner?.canDownload === true || runner?.reason === 'image_missing';
-  const dockerState = busy === 'docker' ? 'busy' : !runner ? 'unknown' : runner.available ? 'ok' : dockerReachable ? 'warn' : 'error';
-  const dockerText = !runner
-    ? 'Подключение к Docker ещё не проверено.'
+  const goState = busy === 'go' ? 'busy' : !runner ? 'unknown' : runner.available ? 'ok' : skipped.includes('go') ? 'skip' : 'warn';
+  const goText = !runner
+    ? 'Состояние локального Go ещё не проверено.'
     : runner.available
-      ? 'Docker работает, образ Go уже на месте.'
-      : dockerReachable
-        ? 'Docker работает, но образ Go ещё не загружен.'
-        : runner.message || 'Docker недоступен.';
-  const goState = downloading ? 'busy' : !runner ? 'unknown' : runner.available ? 'ok' : skipped.includes('go') ? 'skip' : 'warn';
-  const goText = downloading
-    ? 'Загружается образ golang:1.26 — это может занять несколько минут.'
-    : !runner
-      ? 'Состояние Go Runner ещё не проверено.'
-      : runner.available
-        ? 'Go Runner готов: код заданий будет выполняться в изолированном контейнере.'
-        : runner.message || 'Образ golang:1.26 не найден.';
+      ? `Найден локальный Go (${runner.goBinary || runner.goVersion || 'версия определена'}): задания будут выполняться прямо на вашем компьютере.`
+      : runner.message || 'Локальный Go не найден.';
+  const dockerState = busy === 'docker' ? 'busy' : dockerOk === null ? 'unknown' : dockerOk ? 'ok' : skipped.includes('docker') ? 'skip' : 'error';
+  const dockerText = dockerOk === null
+    ? 'Подключение к Docker ещё не проверено. Docker нужен только для PostgreSQL-лабораторий.'
+    : dockerOk
+      ? 'Docker работает: PostgreSQL-лаборатории смогут использовать локальный Docker.'
+      : 'Docker недоступен. PostgreSQL-лаборатории работать не будут, но локальному Go для заданий Docker не нужен.';
   const pgState = busy === 'postgres' ? 'busy' : pg === 'ready' ? 'ok' : pg === 'missing' ? 'warn' : pg === 'unavailable' ? 'error' : skipped.includes('postgres') ? 'skip' : 'unknown';
   const pgText = pg === 'ready'
     ? 'Образ PostgreSQL найден: временная и постоянная базы готовы к созданию.'
@@ -50,10 +46,20 @@ export default function FirstSetup({runner, downloading, onCheckRunner, onPrepar
       {skipped.includes(step) ? 'Не пропускать этот шаг' : 'Пропустить шаг'}
     </button>
   );
-  const checkDocker = async () => {
-    setBusy('docker'); setError('');
+  const checkGo = async () => {
+    setBusy('go'); setError('');
     try { await onCheckRunner(); } catch (caught) { setError(caught.message); }
     finally { setBusy(''); }
+  };
+  const checkDocker = async () => {
+    setBusy('docker'); setError('');
+    try {
+      const status = await request('/docker-postgres/status');
+      setDockerOk(status.available === true || status.canDownload === true);
+    } catch (caught) {
+      setDockerOk(false);
+      setError(caught.message);
+    } finally { setBusy(''); }
   };
   const checkPostgres = async () => {
     setBusy('postgres'); setError('');
@@ -79,7 +85,7 @@ export default function FirstSetup({runner, downloading, onCheckRunner, onPrepar
     setBusy('finish'); setError('');
     try {
       const result = await request('/first-setup/complete', {
-        dockerAvailable: runner ? dockerReachable : null,
+        dockerAvailable: dockerOk,
         goReady: runner ? runner.available === true : null,
         postgresReady: pg === 'ready' ? true : pg === 'unknown' ? null : false,
         skipped: forcedSkipped || skipped,
@@ -97,32 +103,31 @@ export default function FirstSetup({runner, downloading, onCheckRunner, onPrepar
           <span className="setup-badge"><Sparkles size={22}/></span>
           <div>
             <h2 id="first-setup-title">Первая настройка</h2>
-            <p>Подключим Docker для Go-заданий и PostgreSQL. Каждую проверку можно повторить позже в соответствующих разделах, а результат первой настройки сохранится в файл и окно больше не появится.</p>
+            <p>Подключим локальный Go для заданий и Docker для PostgreSQL-лабораторий. Каждую проверку можно повторить позже в соответствующих разделах, а результат первой настройки сохранится в файл и окно больше не появится.</p>
           </div>
         </div>
         {error && <p className="error-banner" role="alert">{error}</p>}
 
         <section className="setup-step">
-          <div className="setup-step-head"><Container size={19}/><h3>1. Docker</h3></div>
-          <p className={'setup-status ' + dockerState} role="status"><StatusIcon state={dockerState}/><span>{dockerText}</span></p>
+          <div className="setup-step-head"><Terminal size={19}/><h3>1. Go на вашем компьютере</h3></div>
+          <p className={'setup-status ' + goState} role="status"><StatusIcon state={goState}/><span>{goText}</span></p>
+          <p>Go Playground, упражнения и проекты выполняются локальным Go без Docker-контейнера. Если Go не установлен, это можно сделать позже — окно настройки больше не появится.</p>
           <div className="setup-actions-row">
-            <button type="button" className="outline-btn" disabled={!!busy} onClick={checkDocker} autoFocus>
-              {busy === 'docker' && <Loader2 size={15} className="spin"/>} Проверить подключение
+            <button type="button" className="outline-btn" disabled={!!busy} onClick={checkGo} autoFocus>
+              {busy === 'go' && <Loader2 size={15} className="spin"/>} Проверить Go
             </button>
-            {skipButton('docker')}
+            {skipButton('go')}
           </div>
         </section>
 
         <section className="setup-step">
-          <div className="setup-step-head"><Terminal size={19}/><h3>2. Go Runner — образ golang:1.26</h3></div>
-          <p className={'setup-status ' + goState} role="status"><StatusIcon state={goState}/><span>{goText}</span></p>
+          <div className="setup-step-head"><Container size={19}/><h3>2. Docker для PostgreSQL</h3></div>
+          <p className={'setup-status ' + dockerState} role="status"><StatusIcon state={dockerState}/><span>{dockerText}</span></p>
           <div className="setup-actions-row">
-            {runner && !runner.available && runner.canDownload && !skipped.includes('go') && (
-              <button type="button" className="outline-btn" disabled={!!busy || downloading} onClick={onPrepareRunner}>
-                {downloading && <Loader2 size={15} className="spin"/>} Загрузить образ Go
-              </button>
-            )}
-            {skipButton('go')}
+            <button type="button" className="outline-btn" disabled={!!busy} onClick={checkDocker}>
+              {busy === 'docker' && <Loader2 size={15} className="spin"/>} Проверить подключение
+            </button>
+            {skipButton('docker')}
           </div>
         </section>
 

@@ -1,5 +1,5 @@
-import {mockRunner,withOwnedInspect} from './fixtures/mock-runner-docker.js';
-const createDockerRunner=mockRunner(realCreateDockerRunner);
+import {mockRunner,withLocalGo} from './fixtures/mock-runner-local.js';
+const createLocalGoRunner=mockRunner(realCreateLocalGoRunner);
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {mkdtempSync,mkdirSync,writeFileSync,rmSync,symlinkSync} from 'node:fs';
@@ -7,7 +7,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {access,readFile} from 'node:fs/promises';
 import {loadExercise,validateExerciseRegistry} from '../server/exercise-registry.js';
-import {createDockerRunner as realCreateDockerRunner} from '../server/runner.js';
+import {createLocalGoRunner as realCreateLocalGoRunner} from '../server/runner.js';
 function fixture(){
  const root=mkdtempSync(join(tmpdir(),'academy-registry-'));const dir=join(root,'second');mkdirSync(dir);
  const catalog={lessons:[{id:'second-lesson',exercises:[{id:'second'}]}]};
@@ -29,14 +29,12 @@ test('registry refuses symlinks that escape the exercise directory',()=>{const f
  assert.throws(()=>loadExercise('second',f.catalog,f.root),/выходит/);
 }finally{f.cleanup()}});
 test('runner stages a catalog-defined exercise and requires each configured test',async()=>{const f=fixture();let calls=0;let expectHidden=false,passHidden=false;try{
- const runner=createDockerRunner({catalog:f.catalog,exerciseRoot:f.root,runCommand:async(cmd,args)=>{
-  calls++;if(args[0]==='context')return {code:0,output:'unix:///var/run/docker.sock'};
-  const command=args.slice(2);if(command[0]==='run'){
-   const work=command.find(x=>x.startsWith('type=bind,')).match(/src=(.*),dst=\/work,readonly/)[1];
-   assert.match(await readFile(join(work,'open_test.go'),'utf8'),/TestOpen/);
-   if(expectHidden)assert.match(await readFile(join(work,'hidden_test.go'),'utf8'),/TestHidden/);else await assert.rejects(access(join(work,'hidden_test.go')));
-   const events=[{Action:'pass',Test:'TestOpen'},...(passHidden?[{Action:'pass',Test:'TestHidden'}]:[]),{Action:'pass',Package:'academy.local/solution'}];return {code:0,output:events.map(JSON.stringify).join('\n')};
-  }return {code:0,output:''};
+ const runner=createLocalGoRunner({catalog:f.catalog,exerciseRoot:f.root,runCommand:async(cmd,args,opts)=>{
+  calls++;if(!(cmd==='go'&&args[0]==='test'))return {code:0,output:''};
+  const work=opts.cwd;
+  assert.match(await readFile(join(work,'open_test.go'),'utf8'),/TestOpen/);
+  if(expectHidden)assert.match(await readFile(join(work,'hidden_test.go'),'utf8'),/TestHidden/);else await assert.rejects(access(join(work,'hidden_test.go')));
+  const events=[{Action:'pass',Test:'TestOpen'},...(passHidden?[{Action:'pass',Test:'TestHidden'}]:[]),{Action:'pass',Package:'academy.local/solution'}];return {code:0,output:events.map(JSON.stringify).join('\n')};
  }});
  assert.equal((await runner.run({exercise:'second',code:'package solution',mode:'open'})).status,'Accepted');
  // A full run that only reports the open test must never be accepted.
