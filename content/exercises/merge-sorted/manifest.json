@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "id": "merge-sorted",
+  "openTests": [
+    "TestMergeSortedExample"
+  ],
+  "hiddenTests": [
+    "TestMergeSortedEdges"
+  ]
+}

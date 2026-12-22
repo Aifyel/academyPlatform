@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "id": "max-depth",
+  "openTests": [
+    "TestMaxDepthExample"
+  ],
+  "hiddenTests": [
+    "TestMaxDepthEdges"
+  ]
+}

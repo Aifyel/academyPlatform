@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "id": "inorder-values",
+  "openTests": [
+    "TestInorderValuesExample"
+  ],
+  "hiddenTests": [
+    "TestInorderValuesEdges"
+  ]
+}

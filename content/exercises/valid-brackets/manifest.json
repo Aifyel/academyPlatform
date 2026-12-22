@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "id": "valid-brackets",
+  "openTests": [
+    "TestValidBracketsExample"
+  ],
+  "hiddenTests": [
+    "TestValidBracketsEdges"
+  ]
+}

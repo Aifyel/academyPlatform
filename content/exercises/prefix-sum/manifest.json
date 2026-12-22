@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "id": "prefix-sum",
+  "openTests": [
+    "TestPrefixSumExample"
+  ],
+  "hiddenTests": [
+    "TestPrefixSumEdges"
+  ]
+}

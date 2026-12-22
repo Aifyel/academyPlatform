@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "id": "lower-bound",
+  "openTests": [
+    "TestLowerBoundExample"
+  ],
+  "hiddenTests": [
+    "TestLowerBoundEdges"
+  ]
+}

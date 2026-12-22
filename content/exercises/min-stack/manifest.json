@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "id": "min-stack",
+  "openTests": [
+    "TestMinStackExample"
+  ],
+  "hiddenTests": [
+    "TestMinStackDuplicates"
+  ]
+}

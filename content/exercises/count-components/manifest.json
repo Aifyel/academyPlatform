@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "id": "count-components",
+  "openTests": [
+    "TestCountComponentsExample"
+  ],
+  "hiddenTests": [
+    "TestCountComponentsEdges"
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "id": "two-sum",
+  "openTests": [
+    "TestTwoSumExample"
+  ],
+  "hiddenTests": [
+    "TestTwoSumEdges"
+  ]
+}
