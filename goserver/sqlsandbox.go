@@ -6,12 +6,9 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
-	"sync"
 	"time"
 	"unicode/utf8"
 )
-
-var sqlMu sync.Mutex
 
 const sqlSeed = `CREATE TABLE users(id INTEGER PRIMARY KEY, name TEXT NOT NULL, city TEXT);
 CREATE TABLE orders(id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL, total REAL NOT NULL, status TEXT NOT NULL);
@@ -34,10 +31,10 @@ func runSQL(query string, ctx context.Context) map[string]any {
 	if ctx.Err() != nil {
 		return map[string]any{"ok": false, "error": "Запрос отменён."}
 	}
-	if !sqlMu.TryLock() {
-		return map[string]any{"ok": false, "error": "Предыдущий запрос ещё выполняется."}
-	}
-	defer sqlMu.Unlock()
+	// Each call runs against its own fresh in-memory database, so
+	// concurrent sandbox queries are fully isolated and can run in
+	// parallel (the previous global lock came from the single-threaded
+	// Node worker model).
 
 	qctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()

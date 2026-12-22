@@ -54,7 +54,7 @@ func openStore(dbPath string, dataDir string) (*sql.DB, error) {
 	}
 	dsn := dbPath
 	if dbPath != ":memory:" {
-		dsn = "file:" + dbPath + "?_pragma=foreign_keys(1)"
+		dsn = "file:" + dbPath + "?_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)&_pragma=synchronous(NORMAL)"
 		if err := os.MkdirAll(filepath.Dir(dbPath), 0o755); err != nil {
 			return nil, err
 		}
@@ -63,7 +63,12 @@ func openStore(dbPath string, dataDir string) (*sql.DB, error) {
 	if err != nil {
 		return nil, err
 	}
-	db.SetMaxOpenConns(1)
+	// A small pool lets reads (state/catalog-adjacent queries, concurrent
+	// API calls) proceed in parallel under WAL; writers still serialize
+	// inside SQLite, softened by busy_timeout above. The persistent-PG
+	// lease intentionally uses its own dedicated DB handle.
+	db.SetMaxOpenConns(4)
+	db.SetMaxIdleConns(4)
 	var version int
 	if err := db.QueryRow(`PRAGMA user_version`).Scan(&version); err != nil {
 		db.Close()

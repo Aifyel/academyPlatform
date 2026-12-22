@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 	"sync"
 	"syscall"
@@ -172,7 +173,8 @@ type localGoRunner struct {
 	ct       *content
 	goBinary string
 	mu       sync.Mutex
-	busy     bool
+	sem      chan struct{}
+	inflight int
 	closed   bool
 	cached   *goInfo
 	goModVer string
@@ -184,7 +186,19 @@ type localGoRunner struct {
 }
 
 func newLocalGoRunner(ct *content, enabled bool, cacheDir string) *localGoRunner {
-	return &localGoRunner{enabled: enabled, ct: ct, cacheDir: cacheDir}
+	// Parallel runs: the toolchain build cache tolerates concurrent use,
+	// so independent executions no longer serialize behind one busy flag.
+	slots := runtime.NumCPU()
+	if slots < 2 {
+		slots = 2
+	}
+	if slots > 8 {
+		slots = 8
+	}
+	return &localGoRunner{
+		enabled: enabled, ct: ct, cacheDir: cacheDir,
+		sem: make(chan struct{}, slots),
+	}
 }
 
 // cacheSubdirs returns GOPATH/GOCACHE roots. With a persistent cacheDir they
@@ -423,18 +437,21 @@ func parseGoTest(res cmdResult, expected []string) map[string]any {
 }
 
 func (r *localGoRunner) tryBusy() bool {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if r.busy {
+	select {
+	case r.sem <- struct{}{}:
+		r.mu.Lock()
+		r.inflight++
+		r.mu.Unlock()
+		return true
+	default:
 		return false
 	}
-	r.busy = true
-	return true
 }
 
 func (r *localGoRunner) freeBusy() {
+	<-r.sem
 	r.mu.Lock()
-	r.busy = false
+	r.inflight--
 	r.mu.Unlock()
 }
 
@@ -727,9 +744,9 @@ func (r *localGoRunner) Close() {
 	r.mu.Unlock()
 	for {
 		r.mu.Lock()
-		busy := r.busy
+		inflight := r.inflight
 		r.mu.Unlock()
-		if !busy {
+		if inflight == 0 {
 			return
 		}
 		time.Sleep(20 * time.Millisecond)
