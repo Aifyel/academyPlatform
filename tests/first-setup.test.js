@@ -58,3 +58,43 @@ test('existing database without a setup file is treated as legacy completed, cor
   assert.equal(writeFirstSetup(setupPath,{dockerAvailable:true,goReady:true,postgresReady:true,skipped:['docker','docker']},new Date().toISOString()),null);
  }finally{rmSync(dir,{recursive:true,force:true})}
 });
+
+test('completing first setup with postgres ready auto-creates the persistent database',async()=>{
+ const dir=mkdtempSync(join(tmpdir(),'academy-first-setup-auto-'));
+ const setupPath=join(dir,'academy-setup.json'),dbPath=join(dir,'academy.db');
+ let started=false,resumed=false;
+ const fakePersistent={
+  status:async()=>({status:200,body:{ok:true,exists:false,connected:false}}),
+  start:async()=>{started=true;return {status:200,body:{ok:true,session:'token'}}},
+  resume:async()=>{resumed=true;return {status:200,body:{ok:true,session:'token'}}},
+  close:async()=>{}
+ };
+ try{
+  const app=createApp(dbPath,{firstSetupPath:setupPath,persistentPostgres:fakePersistent});
+  const {request}=await serve(app);
+  const result=await request('/api/first-setup/complete','POST',{dockerAvailable:true,goReady:true,postgresReady:true,skipped:[]});
+  assert.equal(result.status,200);
+  await new Promise(resolve=>setTimeout(resolve,80));
+  assert.equal(started,true);assert.equal(resumed,false);
+  await new Promise(resolve=>app.server.close(resolve));await app.closeLabs();app.db.close();
+ }finally{rmSync(dir,{recursive:true,force:true})}
+});
+
+test('app startup auto-resumes the persistent database when the setup file says postgres is ready',async()=>{
+ const dir=mkdtempSync(join(tmpdir(),'academy-first-setup-boot-'));
+ const setupPath=join(dir,'academy-setup.json'),dbPath=join(dir,'academy.db');
+ let started=false,resumed=false;
+ const fakePersistent={
+  status:async()=>({status:200,body:{ok:true,exists:true,connected:false}}),
+  start:async()=>{started=true;return {status:200,body:{ok:true}}},
+  resume:async()=>{resumed=true;return {status:200,body:{ok:true,session:'token'}}},
+  close:async()=>{}
+ };
+ try{
+  assert.ok(writeFirstSetup(setupPath,{dockerAvailable:true,goReady:true,postgresReady:true,skipped:[]},new Date().toISOString()));
+  const app=createApp(dbPath,{firstSetupPath:setupPath,persistentPostgres:fakePersistent});
+  await new Promise(resolve=>setTimeout(resolve,80));
+  assert.equal(resumed,true);assert.equal(started,false);
+  await app.closeLabs();app.db.close();
+ }finally{rmSync(dir,{recursive:true,force:true})}
+});

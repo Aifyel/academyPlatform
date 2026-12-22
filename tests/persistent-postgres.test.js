@@ -13,6 +13,19 @@ const withoutEnv=async fn=>{const host=process.env.DOCKER_HOST,context=process.e
 
 test('persistent volume survives stop and application restart without being recreated',()=>withoutEnv(async()=>{const fake=fakeDocker(),f=fixture(fake);let a=createPersistentPostgres(f.config),b;try{assert.equal((await a.status()).body.exists,false);assert.equal((await a.start(false)).status,400);const start=await a.start(true);assert.equal(start.status,200);assert.equal(start.body.port,25432);const r=JSON.parse(readFileSync(join(f.dir,'database.json'),'utf8'));assert.equal(r.password.length,48);assert.equal((await a.status()).body.password,undefined);assert.ok(fake.calls.some(x=>x.args.includes('--pull=never')));assert.ok(fake.calls.some(x=>x.args.includes(`type=volume,source=academy-pgdata-${r.id},target=/var/lib/postgresql/data`)));assert.equal((await a.archive(start.body.session)).archive.toString(),'PGDMPdata');assert.equal((await a.stop(start.body.session)).status,200);assert.ok(fake.getVolume());assert.equal(fake.getContainer().State.Running,false);await a.close();b=createPersistentPostgres(f.config);assert.equal((await b.status()).body.exists,true);const resumed=await b.resume();assert.equal(resumed.status,200);assert.equal(resumed.body.session,start.body.session);assert.equal(fake.calls.filter(x=>x.args.includes('create')&&x.args.includes('volume')).length,1);assert.equal((await b.stop(resumed.body.session)).status,200)}finally{await a.close();await b?.close();f.cleanup()}}));
 
+test('resume rebinds a changed Docker endpoint instead of failing forever',()=>withoutEnv(async()=>{
+ const fake=fakeDocker(),f=fixture(fake);const a=createPersistentPostgres(f.config);let b;
+ try{
+  const started=await a.start(true);assert.equal(started.status,200);await a.stop(started.body.session);await a.close();
+  const original=JSON.parse(readFileSync(join(f.dir,'database.json'),'utf8'));assert.equal(original.endpoint,'unix:///var/run/docker.sock');
+  b=createPersistentPostgres({...f.config,runCommand:async(p2,args,o)=>args[0]==='context'?{code:0,output:'unix:///other/docker.sock\n'}:fake.run(p2,args,o)});
+  const resumed=await b.resume();assert.equal(resumed.status,200);
+  const updated=JSON.parse(readFileSync(join(f.dir,'database.json'),'utf8'));
+  assert.equal(updated.endpoint,'unix:///other/docker.sock');assert.equal(updated.id,original.id);assert.equal(updated.token,original.token);assert.equal(updated.password,original.password);
+  await b.stop(resumed.body.session);
+ }finally{await a.close().catch(()=>{});if(b)await b.close().catch(()=>{});f.cleanup()}
+}));
+
 test('missing volume or foreign resources fail closed without replacement or deletion',()=>withoutEnv(async()=>{const fake=fakeDocker(),f=fixture(fake),lab=createPersistentPostgres(f.config);try{const started=await lab.start(true);await lab.stop(started.body.session);fake.dropVolume();const resumed=await lab.resume();assert.equal(resumed.status,409);assert.match(resumed.body.error,/не найден/);assert.equal(fake.calls.filter(x=>x.args.includes('create')&&x.args.includes('volume')).length,1);assert.ok(!fake.calls.some(x=>x.args.includes('rm')));assert.equal((await lab.status()).body.exists,true)}finally{await lab.close();f.cleanup()}}));
 
 test('foreign volume or container is never adopted',()=>withoutEnv(async()=>{for(const kind of ['volume','container']){const fake=fakeDocker(),f=fixture(fake),lab=createPersistentPostgres(f.config);try{const s=await lab.start(true);await lab.stop(s.body.session);if(kind==='volume')fake.foreignVolume();else fake.foreignContainer();const result=await lab.resume();assert.equal(result.status,409);assert.ok(!fake.calls.some(x=>x.args.includes('rm')))}finally{await lab.close();f.cleanup()}}}));
