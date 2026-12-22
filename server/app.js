@@ -65,6 +65,23 @@ export function createApp(dbPath = ':memory:', options = {}) {
   const persistentPostgres=options.persistentPostgres||createPersistentPostgres({directory:dbPath===':memory:'?null:join(dirname(dbPath),'persistent-postgres'),...options.persistentPostgresOptions});
   const existed=dbPath!==':memory:' && existsSync(dbPath);
   const firstSetupPath=options.firstSetupPath??defaultFirstSetupPath(dbPath);
+  // Automatic persistent PostgreSQL connection: when the first-setup file
+  // says PostgreSQL is ready (or a database predates the setup file), resume
+  // the container in the background instead of waiting for a manual click in
+  // the lab. Creation is only automatic right after a completed setup.
+  const persistentAutoConnect=async allowCreate=>{
+    try{
+      const st=await persistentPostgres.status();
+      if(st.status!==200||!st.body?.ok)return;
+      if(st.body.exists){const r=await persistentPostgres.resume({});if(r.status!==200)console.error('Автоматическое подключение постоянной PostgreSQL не удалось:',r.body?.error||r.status)}
+      else if(allowCreate){const r=await persistentPostgres.start(true);if(r.status!==200)console.error('Автоматическое создание постоянной PostgreSQL не удалось:',r.body?.error||r.status)}
+    }catch(error){console.error('Автоматическое подключение PostgreSQL не удалось:',error.message)}
+  };
+  try{
+    const setupState=firstSetupPath?readFirstSetup(firstSetupPath):null;
+    const setupReady=!!setupState?.completed&&(setupState.setup?setupState.setup.postgresReady===true&&!setupState.setup.skipped?.includes('postgres'):true);
+    if(setupReady)void persistentAutoConnect(setupState.setup?.postgresReady===true);
+  }catch{}
   const backupApiLock=createBackupApiLock(dbPath),releaseStartupLock=backupApiLock.acquire(true);
   let db;
   try {
@@ -572,6 +589,7 @@ export function createApp(dbPath = ':memory:', options = {}) {
         if(!firstSetupPath)return json(res,400,{error:'Файл первой настройки недоступен в этом режиме'});
         const setup=writeFirstSetup(firstSetupPath,body,now());
         if(!setup)return json(res,400,{error:'Некорректные результаты первой настройки'});
+        if(setup.postgresReady===true&&!setup.skipped?.includes('postgres'))void persistentAutoConnect(true);
         return json(res,200,{completed:true,setup});
       }
       if(req.method==='POST' && path==='/api/first-setup/reset'){
