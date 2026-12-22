@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "id": "binary-search",
+  "openTests": [
+    "TestBinarySearchExample"
+  ],
+  "hiddenTests": [
+    "TestBinarySearchEdges"
+  ]
+}

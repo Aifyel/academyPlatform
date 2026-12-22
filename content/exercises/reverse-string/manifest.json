@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "id": "reverse-string",
+  "openTests": [
+    "TestReverseStringExample"
+  ],
+  "hiddenTests": [
+    "TestReverseStringUnicode"
+  ]
+}

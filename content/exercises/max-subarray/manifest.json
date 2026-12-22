@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "id": "max-subarray",
+  "openTests": [
+    "TestMaxSubArrayExample"
+  ],
+  "hiddenTests": [
+    "TestMaxSubArrayEdges"
+  ]
+}

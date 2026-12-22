@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "id": "is-palindrome",
+  "openTests": [
+    "TestIsPalindromeExample"
+  ],
+  "hiddenTests": [
+    "TestIsPalindromeEdges"
+  ]
+}

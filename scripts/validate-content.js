@@ -4,6 +4,7 @@ import {validateLessonQuiz,quizSnapshotFits} from '../shared/lesson-quiz.js';
 import {validLessonId} from '../shared/lesson-id.js';
 import {validateLessonContent} from '../shared/lesson-content.js';
 import {validateSystemDesignTasks} from '../shared/system-design-tasks.js';
+import {TRACK_IDS} from '../shared/tracks.js';
 import {readFileSync} from 'node:fs';
 import {validateExerciseRegistry} from '../server/exercise-registry.js';
 import {validateDesignCases,defaultDesignCases} from '../server/design-cases.js';
@@ -22,6 +23,7 @@ export function validateCatalog(c,{assetRoot}={}) {
   const references=new Map();
   for(const m of c.modules) {
     for(const key of ['title','number','description','level'])if(typeof m[key]!=='string'||!m[key].trim()) errors.push(`${m.id}: пустое поле ${key}`);
+    if(!TRACK_IDS.has(m.track))errors.push(`${m.id}: некорректное направление (track)`);
     if(!Array.isArray(m.lessons)||!m.lessons.length){errors.push(`${m.id}: нет глав`);continue}
     for(const id of m.lessons){if(!lessons.has(id))errors.push(`${m.id}: глава ${id} отсутствует`);references.set(id,(references.get(id)||0)+1);const l=c.lessons.find(x=>x.id===id);if(l && l.module!==m.id)errors.push(`${id}: неверный модуль`)}
   }

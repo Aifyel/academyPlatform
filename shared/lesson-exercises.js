@@ -3,7 +3,7 @@ export function lessonExercises(lesson){
  return Array.isArray(lesson?.exercises)?lesson.exercises:[];
 }
 // Practice for these modules opens a separate lab rather than a Go exercise.
-export function lessonHasPractice(lesson){return lessonExercises(lesson).length>0||lesson?.module==='system-design'||lesson?.module==='postgresql'}
+export function lessonHasPractice(lesson){return lessonExercises(lesson).length>0||lesson?.module==='system-design'||lesson?.module==='postgresql'||lesson?.module==='interviews'}
 export function validateLessonExerciseIndex(catalog){
  const errors=[],ids=new Set();if(!Array.isArray(catalog?.lessons))return ['Нет списка глав'];
  for(const l of catalog.lessons){

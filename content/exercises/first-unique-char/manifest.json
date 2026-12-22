@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "id": "first-unique-char",
+  "openTests": [
+    "TestFirstUniqueCharExample"
+  ],
+  "hiddenTests": [
+    "TestFirstUniqueCharEdges"
+  ]
+}

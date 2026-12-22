@@ -252,3 +252,11 @@ footer{border-top:1px solid var(--line);color:var(--muted);padding:22px 0 32px;m
 .setup-note strong{color:var(--text)}
 .spin{animation:spin .9s linear infinite}
 @media(max-width:760px){.setup-modal{padding:20px}.setup-actions{flex-direction:column-reverse;align-items:stretch}.setup-actions .primary-btn{width:100%}}
+/* Top-level learning tracks: separate tabs for Go / SQL / System Design / interviews / algorithms */
+.track-tabs{display:flex;gap:7px;flex-wrap:wrap;margin:0 0 18px}
+.track-tabs button{border:1px solid var(--line);background:var(--card);color:var(--muted);border-radius:999px;padding:8px 15px;font-size:12.5px;font-weight:650;cursor:pointer}
+.track-tabs button:hover{color:var(--text);border-color:#3f5a72}
+.track-tabs button.active{background:#193143;color:#75dce9;border-color:#2c5468}
+.track-tabs button:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+[data-theme=light] .track-tabs button.active{background:#e4f4f5;color:#147f8d;border-color:#b8d8dc}
+.track-group-title{font-size:13px;margin:22px 0 10px}

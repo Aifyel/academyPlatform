@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "id": "shortest-path-len",
+  "openTests": [
+    "TestShortestPathLenExample"
+  ],
+  "hiddenTests": [
+    "TestShortestPathLenEdges"
+  ]
+}
