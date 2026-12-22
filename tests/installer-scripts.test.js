@@ -40,6 +40,12 @@ test('installer unpacks the setup archive or copies program files into a subfold
  // Повторный запуск из уже установленной программы не копирует файлы внутрь себя.
  assert.match(installer,/уже установлена в этом каталоге/);
  // Установка готовит Docker: подключение, недостающие образы и проверочные контейнеры.
+ // Поставка разделяет установку и программу: установщик берёт программу из
+ // соседней папки program, проверяет её staging-версию своим check-скриптом.
+ assert.match(installer,/Join-Path \$Source 'program'/);
+ assert.match(installer,/SourceProgram/);
+ assert.match(installer,/academy-delivery-/);
+ assert.match(installer,/--root/);
  assert.match(installer,/docker-prepare\.ps1/);
  assert.match(installer,/SkipDocker/);
  assert.match(installer,/Prepare-AcademyDocker/);
@@ -77,6 +83,9 @@ test('single launch entry point installs first when no program is present',()=>{
  assert.match(installCmd,/scripts\\Install-Academy\.ps1/);
  assert.match(installCmd,/powershell\.exe/);
  // Запуск проверяет подключение приложения к Docker и не блокирует старт без него.
+ // Распакованная поставка: программа — братская папка program рядом с installer.
+ assert.match(launcher,/'program'/);
+ assert.match(launcher,/'installer'/);assert.match(launcher,/'Install-Academy\.ps1'/);
  assert.match(launcher,/docker-prepare\.ps1/);
  assert.match(launcher,/Test-AcademyDocker/);
  assert.match(launcher,/Docker: доступен/);

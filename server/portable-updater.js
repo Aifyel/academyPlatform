@@ -53,9 +53,13 @@ function assertOutsideData(root,label){
 }
 function defaultCopy(src,dst){cpSync(src,dst,{recursive:true,errorOnExist:true,force:false,dereference:false})}
 function defaultRemove(path){rmSync(path,{recursive:true,force:true,maxRetries:5,retryDelay:100})}
-export function verifyPortableProgram(dir){
+export function verifyPortableProgram(dir,{checkScript}={}){
  const runtime=join(dir,'runtime','node.exe');
- const r=spawnSync(runtime,['scripts/check-installation.js','--full'],{cwd:dir,stdio:'inherit',windowsHide:true,timeout:240000});
+ // The installed program intentionally carries no maintenance scripts: the
+ // caller (normally the delivery's installer folder) supplies the check
+ // script, or a legacy installed layout provides its own copy.
+ const script=checkScript||join(dir,'scripts','check-installation.js');
+ const r=spawnSync(runtime,[script,'--full','--root',dir],{cwd:dir,stdio:'inherit',windowsHide:true,timeout:240000});
  if(r.error||r.status!==0)throw Error('Проверка новой версии не пройдена.');
 }
 function journalPath(backupDir){return join(backupDir,'journal.json')}
@@ -119,8 +123,9 @@ function checkLayout(install,newDir,backupRoot){
 
 export async function applyPortableUpdate({
  installDir,newDir,backupRoot,confirmed=false,
- copy=defaultCopy,remove=defaultRemove,verify=verifyPortableProgram,rename=renameSync,now=()=>new Date().toISOString(),id=()=>`op-${randomUUID()}`
+ copy=defaultCopy,remove=defaultRemove,verify,checkScript,rename=renameSync,now=()=>new Date().toISOString(),id=()=>`op-${randomUUID()}`
 }={}){
+ const verifyProgram=target=>verify?verify(target):verifyPortableProgram(target,{checkScript});
  if(confirmed!==true)throw Error('Подтвердите, что программа остановлена и все вкладки закрыты. Подтверждение не доказывает остановку: проверьте также отсутствие других процессов и внешних клиентов.');
  const current=inspectProgram(installDir,'Текущая программа');
  const incoming=inspectProgram(newDir,'Новая программа');
@@ -154,7 +159,7 @@ export async function applyPortableUpdate({
   journal.error=e.message;save('failed');throw e;
  }
  save('verifying');
- try{await verify(current.root)}catch(e){
+ try{await verifyProgram(current.root)}catch(e){
   save('rolling-back');
   try{
    remove(current.root);
@@ -174,8 +179,9 @@ export async function applyPortableUpdate({
 
 export async function rollbackPortableUpdate({
  installDir,backupRoot,operationId,confirmed=false,
- copy=defaultCopy,remove=defaultRemove,verify=verifyPortableProgram,rename=renameSync,now=()=>new Date().toISOString()
+ copy=defaultCopy,remove=defaultRemove,verify,checkScript,rename=renameSync,now=()=>new Date().toISOString()
 }={}){
+ const verifyProgram=target=>verify?verify(target):verifyPortableProgram(target,{checkScript});
  if(confirmed!==true)throw Error('Подтвердите, что программа остановлена и все вкладки закрыты.');
  if(typeof operationId!=='string'||!operationId.trim())throw Error('Укажите идентификатор операции обновления для отката.');
  const current=inspectProgram(installDir,'Текущая программа');
@@ -205,7 +211,7 @@ export async function rollbackPortableUpdate({
  try{copy(previousCopy,next)}catch(e){save('completed');throw Error(`Не удалось подготовить предыдущую версию: ${e.message} Текущая программа не изменена.`)}
  let displaced;
  try{displaced=swapInPlace(current.root,next,`${operationId}-rollback`,{rename})}catch(e){save('completed');throw e}
- try{await verify(current.root)}catch(e){
+ try{await verifyProgram(current.root)}catch(e){
   try{remove(current.root);rename(displaced,current.root);save('completed')}catch{save('rollback-verification-failed');throw Error('Проверка предыдущей версии не пройдена, и восстановить текущую автоматически не удалось. Не запускайте программу; проверьте каталоги вручную.')}
   throw Error('Проверка предыдущей версии не пройдена; текущая версия восстановлена. Операция не помечена откатом.');
  }

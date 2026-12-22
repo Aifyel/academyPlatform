@@ -1,13 +1,30 @@
 // A disposable local smoke check. It never opens the user's database or starts Docker.
-import {mkdtempSync,rmSync} from 'node:fs';
+// The program root defaults to the parent of this script's folder (source
+// checkout or installed program); in a delivery layout where this script lies
+// in the installer folder next to a sibling program/ folder, that sibling is
+// checked. An explicit --root <program> always wins (the installer uses it
+// for the staged program before anything reaches its destination).
+import {existsSync,mkdtempSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
-import {join} from 'node:path';
-import {fileURLToPath} from 'node:url';
+import {join,resolve} from 'node:path';
+import {fileURLToPath,pathToFileURL} from 'node:url';
 import {verifyServerProcess} from './verify-server-process.js';
 import assert from 'node:assert/strict';
-import {createApp} from '../server/app.js';
+function programRoot(){
+ const rootArgIndex=process.argv.indexOf('--root');
+ if(rootArgIndex!==-1){
+  const value=process.argv[rootArgIndex+1];
+  if(!value||value.startsWith('--'))throw Error('Укажите каталог программы после --root.');
+  return resolve(value);
+ }
+ const scriptDir=fileURLToPath(new URL('.',import.meta.url));
+ const packedProgram=resolve(join(scriptDir,'..','program'));
+ return existsSync(join(packedProgram,'server','app.js'))?packedProgram:resolve(join(scriptDir,'..'));
+}
 const dir=mkdtempSync(join(tmpdir(),'academy-install-check-'));let app;
 try{
+ const root=programRoot();
+ const {createApp}=await import(pathToFileURL(join(root,'server','app.js')).href);
  app=createApp(join(dir,'smoke.db'));await new Promise((resolve,reject)=>{app.server.once('error',reject);app.server.listen(0,'127.0.0.1',resolve)});const base=`http://127.0.0.1:${app.server.address().port}`;
  const html=await fetch(base+'/');assert.equal(html.status,200);assert.match(await html.text(),/<html/i);
  const get=async path=>{const r=await fetch(base+path);assert.equal(r.status,200,`${path}: ${r.status}`);return r.json()};
@@ -19,7 +36,7 @@ try{
  if(process.argv.includes('--full')){
   const sql=await post('/api/sql/run',{query:'SELECT 42 AS value'});assert.deepEqual(sql.rows,[[42]]);
   const pg=await post('/api/postgres/start',{confirmed:true},201);try{const result=await post('/api/postgres/run',{session:pg.session,query:'SELECT 42 AS value'});assert.deepEqual(result.sets[0].rows,[[42]])}finally{await post('/api/postgres/stop',{session:pg.session})}
-  await verifyServerProcess({root:fileURLToPath(new URL('../',import.meta.url))});
+  await verifyServerProcess({root});
  }
  console.log(`Проверка локального сервера, интерфейса, SQLite и резервной копии${process.argv.includes('--full')?', SQL, PGlite и отдельного процесса сервера':''} пройдена во временном каталоге. Docker, Go, браузер и Windows этой проверкой не подтверждаются.`);
 }catch(error){console.error('Проверка установки не пройдена:',error.message);process.exitCode=1}

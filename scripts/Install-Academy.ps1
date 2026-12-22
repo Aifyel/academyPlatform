@@ -1,7 +1,10 @@
-﻿# Installs the portable Academy program next to this installer: the downloaded
-# GoBackendAcademy-Setup.zip holds the program files and the launch tool at its
-# root; after unpacking, running Install-Academy.cmd (or Start-Academy.cmd)
-# here creates a GoBackendAcademy subfolder with the verified program inside.
+﻿# Installs the portable Academy program next to this installer. The downloaded
+# GoBackendAcademy-Setup.zip holds everything for installation in this
+# installer folder and the runtime payload in a sibling program folder;
+# after unpacking, running Install-Academy.cmd here (or the delivery root
+# Start-Academy.cmd) creates a GoBackendAcademy subfolder containing only
+# the files the service needs to run. Legacy flat archives (program files
+# at the archive root) are still accepted.
 # No Node.js is required on a clean machine. Runtime data and logs are kept
 # next to the installed program in a sibling "data" folder (in this
 # installer's own directory by default); installations are refused inside the
@@ -24,6 +27,12 @@ if (Test-Path -LiteralPath $DockerHelper -PathType Leaf) { . $DockerHelper }
 $DeliveryRoot = Split-Path -Parent $PSScriptRoot
 if (-not $Source) { $Source = $DeliveryRoot }
 $Source = [System.IO.Path]::GetFullPath($Source)
+# Packed delivery layout: установка лежит рядом с папкой program; плоская
+# (легаси) поставка и папка исходников держат программу прямо в $Source.
+$PackedProgram = Join-Path $Source 'program'
+$HasPackedProgram = Test-Path -LiteralPath (Join-Path $PackedProgram 'portable.json') -PathType Leaf
+$SourceProgram = $Source
+if ($HasPackedProgram) { $SourceProgram = $PackedProgram }
 $destinationGiven = [bool]$Destination
 $DefaultDestination = [System.IO.Path]::GetFullPath((Join-Path $Source 'GoBackendAcademy').TrimEnd('\'))
 if (-not $Destination) { $Destination = $DefaultDestination }
@@ -53,7 +62,7 @@ function Confirm-Shortcut {
 }
 function Prepare-AcademyDocker {
   if ($SkipDocker) { Write-Host 'Подготовка Docker пропущена (-SkipDocker).'; return }
-  if (-not (Get-Command Test-AcademyDocker -ErrorAction SilentlyContinue)) { Write-Host 'Подготовка Docker пропущена: не найден scripts\docker-prepare.ps1.'; return }
+  if (-not (Get-Command Test-AcademyDocker -ErrorAction SilentlyContinue)) { Write-Host 'Подготовка Docker пропущена: не найден docker-prepare.ps1 рядом с установщиком.'; return }
   try {
     $docker = Test-AcademyDocker
     if (-not $docker.Available) {
@@ -77,7 +86,7 @@ if (Test-SameOrInside $FutureData $Destination) {
 }
 
 # Running the installer from an already installed program: nothing to copy.
-$sourceIsProgram = Test-Path -LiteralPath (Join-Path $Source 'portable.json') -PathType Leaf
+$sourceIsProgram = (-not $HasPackedProgram) -and (Test-Path -LiteralPath (Join-Path $Source 'portable.json') -PathType Leaf)
 if ($isDefaultDestination -and $sourceIsProgram -and (Test-SameOrInside $Source $Destination)) {
   Write-Host "Программа уже установлена в этом каталоге: $Source"
   Prepare-AcademyDocker
@@ -98,8 +107,9 @@ if (Test-Path -LiteralPath $Destination) {
 }
 
 $staging = $null
+$deliveryStaging = $null
 try {
-  $programSource = Join-Path $Source 'portable.json'
+  $programSource = Join-Path $SourceProgram 'portable.json'
   $archive = Join-Path $Source 'GoBackendAcademy-Setup.zip'
   if (-not (Test-Path -LiteralPath $programSource -PathType Leaf) -and -not (Test-Path -LiteralPath $archive -PathType Leaf)) {
     $looksLikeSource = (Test-Path -LiteralPath (Join-Path $Source 'package.json') -PathType Leaf) -and (Test-Path -LiteralPath (Join-Path $Source 'server\index.js') -PathType Leaf) -and (Test-Path -LiteralPath (Join-Path $Source 'src\main.jsx') -PathType Leaf)
@@ -132,13 +142,19 @@ try {
 
   if (Test-Path -LiteralPath $programSource -PathType Leaf) {
     Write-Host 'Источник: файлы программы рядом с установщиком. Проверка и копирование в соседнюю папку...'
-    $items = Get-ChildItem -LiteralPath $Source -Force | Where-Object {
+    $items = Get-ChildItem -LiteralPath $SourceProgram -Force | Where-Object {
       $_.FullName -ne $Destination -and $_.FullName -ne $staging
     }
     foreach ($item in $items) { Copy-Item -LiteralPath $item.FullName -Destination $staging -Recurse -Force }
   } else {
-    Write-Host 'Источник: архив GoBackendAcademy-Setup.zip. Распаковка в соседнюю папку...'
-    [System.IO.Compression.ZipFile]::ExtractToDirectory($archive, $staging)
+    Write-Host 'Источник: архив GoBackendAcademy-Setup.zip. Распаковка во временный каталог поставки...'
+    $deliveryStaging = Join-Path $parent ('.academy-delivery-' + [guid]::NewGuid().ToString('N'))
+    New-Item -ItemType Directory -Path $deliveryStaging | Out-Null
+    [System.IO.Compression.ZipFile]::ExtractToDirectory($archive, $deliveryStaging)
+    $extractedProgram = $deliveryStaging
+    if (Test-Path -LiteralPath (Join-Path $deliveryStaging 'program\portable.json') -PathType Leaf) { $extractedProgram = Join-Path $deliveryStaging 'program' }
+    $items = Get-ChildItem -LiteralPath $extractedProgram -Force
+    foreach ($item in $items) { Copy-Item -LiteralPath $item.FullName -Destination $staging -Recurse -Force }
   }
 
   # Verify the unpacked program before anything reaches the destination.
@@ -158,8 +174,10 @@ try {
 
   if (-not $SkipCheck) {
     Write-Host 'Проверка программы (временные данные, без ваших файлов)...'
-    $checkScript = Join-Path $staging 'scripts\check-installation.js'
-    $check = Start-Process -FilePath $bundledNode -ArgumentList @($checkScript, '--full') -WorkingDirectory $staging -NoNewWindow -Wait -PassThru
+    $checkScript = Join-Path $PSScriptRoot 'check-installation.js'
+    if (-not (Test-Path -LiteralPath $checkScript -PathType Leaf)) { $checkScript = Join-Path $staging 'scripts\check-installation.js' }
+    if (-not (Test-Path -LiteralPath $checkScript -PathType Leaf)) { throw 'В поставке отсутствует check-installation.js рядом с установщиком. Установка отменена, целевой каталог не создан.' }
+    $check = Start-Process -FilePath $bundledNode -ArgumentList @($checkScript, '--full', '--root', $staging) -WorkingDirectory $staging -NoNewWindow -Wait -PassThru
     if ($check.ExitCode -ne 0) { throw 'Локальная проверка программы не пройдена. Установка отменена, целевой каталог не создан.' }
   }
 
@@ -167,7 +185,7 @@ try {
   Move-Item -LiteralPath $staging -Destination $Destination
   $staging = $null
   Write-Host "Программа установлена рядом с установщиком: $Destination"
-  Write-Host 'Папку установщика с исходными файлами после проверки можно удалить; данные академии хранятся отдельно и не пострадают.'
+  Write-Host 'Папку поставки (installer и program) после проверки можно удалить: установлена только сервисная программа, данные академии хранятся отдельно и не пострадают.'
   Prepare-AcademyDocker
 
   if (Confirm-Shortcut) { New-AcademyShortcut $Destination }
@@ -179,4 +197,5 @@ try {
   }
 } finally {
   if ($staging -and (Test-Path -LiteralPath $staging)) { Remove-Item -LiteralPath $staging -Recurse -Force }
+  if ($deliveryStaging -and (Test-Path -LiteralPath $deliveryStaging)) { Remove-Item -LiteralPath $deliveryStaging -Recurse -Force }
 }

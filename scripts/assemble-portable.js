@@ -1,5 +1,5 @@
 // Release assembly. Windows CLI uses the current x64 Node runtime and creates only a new directory.
-import {copyFileSync,cpSync,existsSync,lstatSync,mkdirSync,readFileSync,readdirSync,realpathSync,renameSync,statSync,unlinkSync,writeFileSync} from 'node:fs';
+import {copyFileSync,cpSync,existsSync,lstatSync,mkdirSync,readFileSync,readdirSync,realpathSync,renameSync,rmSync,statSync,unlinkSync,writeFileSync} from 'node:fs';
 import {spawnSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {createReadStream} from 'node:fs';
@@ -56,16 +56,37 @@ export async function assemblePortable({output,source=SOURCE,runtime=process.exe
  if(existsSync(actual))throw Error('Выходной каталог уже существует; перезапись запрещена.');
  const node=realpathSync(runtime);if(!statSync(node).isFile())throw Error('Исполняемый файл Node.js недоступен.');
  if(!Buffer.isBuffer(license)||license.length<1000||license.length>400000)throw Error('Нужна лицензия Node.js для используемой версии.');
- const fixed=['server','shared','content','dist','package.json','package-lock.json','README.md','RUNNER.md','INSTALL.md','PORTABLE.md','UPDATE.md','START.md','Start-Academy.cmd','Update-Academy.cmd','Install-Academy.cmd'];
- for(const item of fixed)checkNoLinks(join(root,item));checkNoLinks(join(root,'src','designMath.js'));for(const item of ['Start-Academy.ps1','check-installation.js','verify-server-process.js','Check-Portable.cmd','update-portable.js','Install-Academy.ps1','docker-prepare.ps1'])checkNoLinks(join(root,'scripts',item));
- mkdirSync(actual);const marker=join(actual,'BUILD_INCOMPLETE.txt');writeFileSync(marker,'Сборка не завершена. Не запускайте файлы этого каталога.\n');const stage=join(actual,'.working');mkdirSync(stage);
- for(const item of fixed)cpSync(join(root,item),join(stage,item),{recursive:true,errorOnExist:true,force:false});
+ // The published program folder carries only what the service needs to run:
+ // server code and content, the built UI, production dependencies, the
+ // bundled Node.js runtime and the start launcher. Everything needed to
+ // install, check or update it (installer scripts, maintenance checks and
+ // operator docs) goes to the sibling installer/ folder instead.
+ const runtimeFiles=['server','shared','content','dist','package.json','Start-Academy.cmd'];
+ const installerDocs=['START.md','UPDATE.md'];
+ const installerScripts=['Install-Academy.ps1','docker-prepare.ps1','check-installation.js','verify-server-process.js','update-portable.js'];
+ for(const item of [...runtimeFiles,...installerDocs,'package-lock.json','Update-Academy.cmd'])checkNoLinks(join(root,item));checkNoLinks(join(root,'src','designMath.js'));for(const item of ['Start-Academy.ps1','docker-prepare.ps1','check-installation.js','verify-server-process.js','update-portable.js','Install-Academy.ps1','Check-Portable.cmd'])checkNoLinks(join(root,'scripts',item));
+ mkdirSync(actual);const marker=join(actual,'BUILD_INCOMPLETE.txt');writeFileSync(marker,'Сборка не завершена. Не запускайте файлы этого каталога.\n');const stage=join(actual,'.working');mkdirSync(stage);const installerStage=join(actual,'.working-installer');mkdirSync(installerStage);
+ for(const item of runtimeFiles)cpSync(join(root,item),join(stage,item),{recursive:true,errorOnExist:true,force:false});
  mkdirSync(join(stage,'src'));copyFileSync(join(root,'src','designMath.js'),join(stage,'src','designMath.js'));
- mkdirSync(join(stage,'scripts'));for(const item of ['Start-Academy.ps1','check-installation.js','verify-server-process.js','update-portable.js','Install-Academy.ps1','docker-prepare.ps1'])copyFileSync(join(root,'scripts',item),join(stage,'scripts',item));copyFileSync(join(root,'scripts','Check-Portable.cmd'),join(stage,'Check-Portable.cmd'));
+ mkdirSync(join(stage,'scripts'));for(const item of ['Start-Academy.ps1','docker-prepare.ps1'])copyFileSync(join(root,'scripts',item),join(stage,'scripts',item));
+ // Temporary assembly-only aids: the lockfile lets npm ci resolve the exact
+ // production tree, and the check scripts run the stage verification. Both
+ // are removed again before publishing, so the installed program stays
+ // runtime-only.
+ copyFileSync(join(root,'package-lock.json'),join(stage,'package-lock.json'));
+ for(const item of ['check-installation.js','verify-server-process.js'])copyFileSync(join(root,'scripts',item),join(stage,'scripts',item));
+ for(const item of installerScripts)copyFileSync(join(root,'scripts',item),join(installerStage,item));
+ for(const item of installerDocs)copyFileSync(join(root,item),join(installerStage,item));
+ copyFileSync(join(root,'Update-Academy.cmd'),join(installerStage,'Update-Academy.cmd'));
+ copyFileSync(join(root,'scripts','Check-Portable.cmd'),join(installerStage,'Check-Portable.cmd'));
+ writeFileSync(join(installerStage,'Install-Academy.cmd'),'@echo off\r\npowershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0Install-Academy.ps1" %*\r\nif errorlevel 1 pause\r\n');
  mkdirSync(join(stage,'runtime'));const bundled=join(stage,'runtime','node.exe');copyFileSync(node,bundled);mkdirSync(join(stage,'licenses','nodejs'),{recursive:true});writeFileSync(join(stage,'licenses','nodejs','LICENSE'),license);
  writeFileSync(join(stage,'portable.json'),JSON.stringify({format:'go-backend-academy-portable',version:1,nodeVersion:version,nodeSha256:await sha256(bundled)},null,2)+'\n');
- await install(stage);if(!existsSync(join(stage,'node_modules')))throw Error('Production-зависимости отсутствуют.');await verify(stage,bundled);
- const finished=join(actual,'GoBackendAcademy');renameSync(stage,finished);unlinkSync(marker);return finished;
+ await install(stage);if(!existsSync(join(stage,'node_modules')))throw Error('Production-зависимости отсутствуют.');
+ rmSync(join(stage,'package-lock.json'),{force:true});
+ await verify(stage,bundled);
+ for(const item of ['check-installation.js','verify-server-process.js'])rmSync(join(stage,'scripts',item),{force:true});
+ const finished=join(actual,'GoBackendAcademy');renameSync(stage,finished);renameSync(installerStage,join(actual,'installer'));unlinkSync(marker);return finished;
 }
 async function main(){
  if(process.platform!=='win32'||process.arch!=='x64')throw Error('Сборка переносимой версии поддерживается только на Windows x64 с Node.js x64.');
@@ -78,8 +99,8 @@ async function main(){
  console.log(`Каталог сборки: ${dir}`);
  if(wantsArchive){
   const archivePath=join(dirname(dir),'GoBackendAcademy-Setup.zip');
-  const packed=await packPortableArchive({programDir:dir,archivePath});
-  console.log(`Скачиваемый установщик: ${packed.archivePath} (${packed.files} файлов; внутри — файлы программы и средство запуска Start-Academy.cmd). Выложите этот файл в GitHub Release. После распаковки на целевом компьютере Start-Academy.cmd установит программу в соседнюю папку GoBackendAcademy и запустит её. Docker и Windows-сценарии требуют отдельной проверки.`);
- }else console.log('Запуск: Start-Academy.cmd. Docker и Windows-сценарии требуют отдельной проверки.');
+  const packed=await packPortableArchive({programDir:dir,installerDir:join(dirname(dir),'installer'),archivePath});
+  console.log(`Скачиваемый установщик: ${packed.archivePath} (${packed.files} файлов; внутри — корневой Start-Academy.cmd, папка installer с установкой/проверкой/обновлением и папка program только с файлами работы сервиса). Выложите этот файл в GitHub Release. После распаковки на целевом компьютере Start-Academy.cmd установит папку program в соседнюю папку GoBackendAcademy и запустит её. Docker и Windows-сценарии требуют отдельной проверки.`);
+ }else console.log('Запуск: Start-Academy.cmd в подпапке GoBackendAcademy (установка из каталога сборки: installer\\Install-Academy.cmd). Docker и Windows-сценарии требуют отдельной проверки.');
 }
 if(process.argv[1]&&pathToFileURL(resolve(process.argv[1])).href===import.meta.url)main().catch(e=>{console.error(e.message);process.exitCode=1});

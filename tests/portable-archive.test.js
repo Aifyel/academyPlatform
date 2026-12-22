@@ -41,3 +41,18 @@ test('archive refuses incomplete builds, foreign directories and links without l
   assert.equal(existsSync(join(temp,'x.zip')),false);assert.equal(existsSync(join(temp,'x.zip.tmp')),false);
  }finally{rmSync(temp,{recursive:true,force:true})}
 });
+test('delivery archive separates installer files from the runtime program folder',async()=>{
+ const temp=mkdtempSync(join(tmpdir(),'academy-delivery-'));try{
+  const dir=program(temp,'GoBackendAcademy');const installer=join(temp,'installer');mkdirSync(join(installer,'scripts'),{recursive:true});
+  writeFileSync(join(installer,'Install-Academy.ps1'),'$installer');
+  writeFileSync(join(installer,'Install-Academy.cmd'),'@echo off');
+  writeFileSync(join(installer,'check-installation.js'),'// check');
+  const archive=join(temp,'GoBackendAcademy-Setup.zip');
+  const result=await packPortableArchive({programDir:dir,installerDir:installer,archivePath:archive});
+  const entries=unzipSync(readFileSync(archive));const names=Object.keys(entries).sort();
+  assert.deepEqual(names,['Start-Academy.cmd','installer/Install-Academy.cmd','installer/Install-Academy.ps1','installer/check-installation.js','program/Start-Academy.cmd','program/portable.json','program/runtime/node.exe','program/server/index.js']);
+  assert.match(strFromU8(entries['Start-Academy.cmd']),/installer\\Install-Academy\.ps1/);
+  assert.match(strFromU8(entries['Start-Academy.cmd']),/GoBackendAcademy\\Start-Academy\.cmd/);
+  assert.ok(result.files===8);
+ }finally{rmSync(temp,{recursive:true,force:true})}
+});

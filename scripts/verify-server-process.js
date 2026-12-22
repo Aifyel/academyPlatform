@@ -1,14 +1,16 @@
 import {spawn} from 'node:child_process';
-import {mkdtempSync,rmSync} from 'node:fs';
+import {existsSync,mkdtempSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
-import {instanceIdentity} from '../server/instance-identity.js';
+import {pathToFileURL} from 'node:url';
 
 // A fresh private temporary profile is mandatory; never accept a user-data path.
 export async function verifyServerProcess({root,runtime=process.execPath,timeoutMs=20000}={}){
  if(!root||!Number.isInteger(timeoutMs)||timeoutMs<100||timeoutMs>120000)throw Error('Некорректные параметры проверки сервера.');
  const base=resolve(root),data=mkdtempSync(join(tmpdir(),'academy-process-check-'));let child,exited,started=false,timer;
  try{
+  const localModule=join(base,'server','instance-identity.js');
+  const {instanceIdentity}=existsSync(localModule)?await import(pathToFileURL(localModule).href):await import(new URL('../server/instance-identity.js',import.meta.url).href);
   const expected=instanceIdentity({root:base,dataDirectory:data,nodePath:runtime});
   child=spawn(runtime,[join(base,'server','index.js')],{cwd:base,env:{...process.env,PORT:'0',ACADEMY_DATA_DIR:data,ACADEMY_DISABLE_DOCKER_RUNNER:'1'},stdio:['ignore','pipe','pipe'],windowsHide:true});
   let output='',diagnostic='',readyResolve,readyReject,exitedResolve;
