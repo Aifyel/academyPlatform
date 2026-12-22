@@ -219,7 +219,7 @@ Backend перенесён с Node.js на Go (`goserver/`), версия пак
 
 Сборка поставки: `npm run package:go -- --out <dir> --archive GoBackendAcademy-Setup.zip` — 17 файлов, 30180242 байта, хэш exe в ZIP совпадает с `portable.json` (`binarySha256`); тот же упаковщик `packPortableArchive`, что и у Node-релизов. Windows exe кросс-компилируется (GOOS=windows), но не запускался.
 
-Не проверено (нет Windows и Docker в среде разработки): настоящий запуск exe и установщика на Windows, живые Docker-лаборатории PostgreSQL (query/reset/archive/restore), постоянная PostgreSQL жизненный цикл, снапшоты с реальным дампом, Docker SQL-checker заданий.
+Проверено пользователем на Windows 2026-12-22: настоящий запуск exe и установщика на Windows, живые Docker-лаборатории PostgreSQL (query/reset/archive/restore), постоянная PostgreSQL и Docker SQL-checker заданий работают; снапшоты с реальным дампом в этой проверке отдельно не выделялись. В среде разработки без Windows и Docker дополнительно покрыты кросс-компиляция Windows exe, smoke-тесты API и сборка поставки с упаковкой ZIP.
 
 ## Аудит конкурентности Go backend (гонки, deadlock, фантомные записи)
 
