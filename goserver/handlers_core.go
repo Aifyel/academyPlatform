@@ -170,7 +170,11 @@ func (a *app) route(w http.ResponseWriter, r *http.Request, p string, isImport b
 	}
 	// catalog / exams / diagnostic / practice completions
 	if m == "GET" && p == "/api/catalog" {
-		writeJSON(w, 200, a.ct.publicCatalog())
+		if a.ct.catalogJSON != "" {
+			writeJSONRaw(w, 200, a.ct.catalogJSON)
+		} else {
+			writeJSON(w, 200, a.ct.publicCatalog())
+		}
 		return
 	}
 	if a.handleExams(w, r, p, body) {

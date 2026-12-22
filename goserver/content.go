@@ -13,7 +13,10 @@ import (
 var assetsFS embed.FS
 
 type content struct {
-	catalogRaw         map[string]any
+	catalogRaw map[string]any
+	// catalogJSON is the pre-marshaled public catalog: immutable after
+	// load, so the handler never rebuilds 85 lessons per request.
+	catalogJSON        string
 	lessons            []map[string]any
 	lessonByID         map[string]map[string]any
 	lessonQuizByID     map[string]*lessonQuiz
@@ -167,6 +170,9 @@ func loadContent() (*content, error) {
 		if _, _, err := c.loadProjectAssignment(id); err != nil {
 			return nil, fmt.Errorf("проектное задание %s: %w", id, err)
 		}
+	}
+	if raw, err := json.Marshal(c.publicCatalog()); err == nil {
+		c.catalogJSON = string(raw)
 	}
 	return c, nil
 }
